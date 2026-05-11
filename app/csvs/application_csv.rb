@@ -3,6 +3,8 @@
 require 'csv'
 
 class ApplicationCsv
+  include AggregateScopeAdjustment
+
   class InternalError < ServiceError
     status 500
     code 'CSV.InternalError'
@@ -820,6 +822,11 @@ class ApplicationCsv
         # Structured query based ApplicationAggregate
         agg_scope, agg_key = aggregate.scope_for(model_class)
         agg_scope = agg_scope.where(agg_key => models.map(&:id))
+
+        if self.class.aggregate_scope?(aggregate)
+          agg_scope = agg_scope.merge(self.class.aggregate_scope_for(aggregate))
+        end
+
         aggregate.calculate_aggregates(agg_key, agg_scope, aggregate_range)
       else
         # Arbitrary aggregator, e.g. passing the models to a service
