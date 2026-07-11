@@ -1,7 +1,7 @@
-#!/nix/store/v2s6lw54klm8qvff4209125bhf99yifk-bash-5.2-p15/bin/bash -e
+#!/bin/bash -e
 
 # If running the rails server then create or migrate existing database
-if [ "${1}" == "./bin/rails" ] && [ "${2}" == "server" ]; then
+if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
 fi
 

@@ -51,6 +51,9 @@ module Demoapp
     config.action_controller.raise_on_open_redirects = false
     config.action_controller.action_on_open_redirect = :log
 
+    # We don't use ActiveStorage
+    config.active_storage.variant_processor = :disabled
+
     # Rails 7.1 removes autoload paths from the load path (excluding /lib). We
     # add it back so that initializers can access classes in app/lib via require
     # rather than require_dependency, thereby locking them in and preventing
