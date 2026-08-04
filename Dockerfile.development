@@ -1,0 +1,120 @@
+# Typically this project is run in development using Nix:
+# * The runtime dependencies for the Rails app are provided by `shell.nix`
+# * Services are launched using `nix/start-services`. Services run locally in
+#   Overmind and the service ports are written to files in `tmp/` that are read at
+#   application startup by `ServiceConfigHelper`.
+#
+# In order to provide a lower-friction option for developers not directly using
+# Nix, this Dockerfile provides a Docker based alternative that uses the precise
+# same dependencies.
+FROM nixos/nix AS base
+
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+
+RUN nix-channel --update
+
+RUN mkdir /tmp/environment
+COPY default.nix shell.nix gemset.nix Gemfile Gemfile.lock /tmp/environment/
+COPY nix/ /tmp/environment/nix/
+
+ARG NIX_CACHE="/var/cache/nix-binary-cache"
+ENV NIX_SYSTEM_PATH="/nix/var/nix/profiles/system"
+ENV NIX_DEFAULT_PATH="/nix/var/nix/profiles/default"
+
+RUN mkdir -p "$NIX_CACHE"
+RUN ln -s /nix/var/nix/profiles/default/bin/bash /bin/bash
+
+RUN mv /etc/nix/nix.conf /etc/nix/nix.conf.orig; \
+    echo 'experimental-features = nix-command flakes' > /etc/nix/nix.conf.features; \
+    cat /etc/nix/nix.conf.orig /etc/nix/nix.conf.features > /etc/nix/nix.conf
+
+RUN for f in passwd group shadow; do \
+      cp /etc/$f /etc/$f.new && rm /etc/$f && mv /etc/$f.new /etc/$f; \
+    done && \
+    echo "app:x:${USER_ID}:${GROUP_ID}::/home/app:/bin/sh" >> /etc/passwd && \
+    echo "app:x:${GROUP_ID}:" >> /etc/group && \
+    mkdir -p /home/app && chown ${USER_ID}:${GROUP_ID} /home/app
+
+RUN chown -R app:app /nix /etc/nix /var/cache/nix-binary-cache
+USER app
+
+# Propagate UTF8
+# https://github.com/NixOS/nix/issues/599#issuecomment-153885553
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -f /tmp/environment/nix/pinned-nixpkgs.nix -p "$NIX_SYSTEM_PATH" -iA glibcLocales
+
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/nix/pinned-nixpkgs.nix -p "$NIX_DEFAULT_PATH" -A bashInteractive -A curl -A busybox -A doggo
+
+FROM base AS service
+VOLUME ["/state"]
+WORKDIR "/state"
+
+FROM service AS postgres
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A services.start-postgresql -A psql
+ENV STATE_DIR=/state/postgres
+ENV PORT=5432
+EXPOSE 5432
+ENTRYPOINT ["start-postgresql"]
+
+FROM service AS opensearch
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A services.start-opensearch
+ENV STATE_DIR=/state/opensearch
+ENV PORT=9200
+EXPOSE 9200
+ENTRYPOINT ["start-opensearch"]
+
+FROM service AS redis
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A services.start-redis
+ENV STATE_DIR=/state/redis
+ENV PORT=6379
+EXPOSE 6379
+ENTRYPOINT ["start-redis"]
+
+FROM service AS memcached
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A services.start-memcached
+ENV PORT=11211
+EXPOSE 11211
+ENTRYPOINT ["start-memcached"]
+
+FROM base AS application
+
+VOLUME ["/data"]
+WORKDIR "/data"
+
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A bundleLock -A updatePin -A developmentDependencies
+
+# Building the bundix gem derivations is time-consuming: set up a local binary
+# cache for them. We only cache this final bundleEnv.wrappedRuby because
+# populating the binary cache is surprisingly slow; it's only worth it for
+# derivations we actually have to build.
+COPY --chmod=755 <<'EOF' /etc/nix/post-build-hook.sh
+#!/usr/bin/env bash
+set -euf
+export IFS=' '
+echo "Uploading to local cache: $OUT_PATHS"
+exec nix copy --to file:///var/cache/nix-binary-cache $OUT_PATHS
+EOF
+
+COPY <<'EOF' /etc/nix/nix.conf.binary-cache
+substituters = file:///var/cache/nix-binary-cache https://cache.nixos.org
+require-sigs = false
+post-build-hook = /etc/nix/post-build-hook.sh
+EOF
+
+RUN mv /etc/nix/nix.conf /etc/nix/nix.conf.orig && \
+    cat /etc/nix/nix.conf.orig /etc/nix/nix.conf.binary-cache > /etc/nix/nix.conf
+
+RUN --mount=type=cache,target=${NIX_CACHE},uid=${USER_ID} \
+    nix-env -i -f /tmp/environment/default.nix -p "$NIX_DEFAULT_PATH" -A bundleEnv.wrappedRuby
+
+ENV BINDING=[::]
+EXPOSE 3000
+ENTRYPOINT ["./bin/docker-entrypoint"]
+CMD ["./bin/rails", "server"]

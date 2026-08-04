@@ -24,5 +24,13 @@ FactoryBot.define do
     sequence(:email) { |n| "user#{n}@example.com" }
     sequence(:name) { |n| "user #{n}" }
     interface_language { Language::EN }
+
+    transient do
+      abilities { [] }
+    end
+
+    user_abilities do
+      abilities.map { |a| UserAbility.new(ability: a) }
+    end
   end
 end

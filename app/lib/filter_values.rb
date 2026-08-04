@@ -82,8 +82,6 @@ class FilterValues
     self
   end
 
-  delegate :[], :fetch, :delete, to: :@filter_values
-
   def to_h
     @filter_values.dup
   end
@@ -109,8 +107,25 @@ class FilterValues
     end
   end
 
+  def [](filter_name, ...)
+    validate_filter_name!(filter_name)
+    @filter_values.[](filter_name, ...)
+  end
+
+  def fetch(filter_name, ...)
+    validate_filter_name!(filter_name)
+    @filter_values.fetch(filter_name, ...)
+  end
+
+  def delete(filter_name, ...)
+    validate_filter_name!(filter_name)
+    @filter_values.delete(filter_name, ...)
+  end
+
   def include?(filter_name)
-    @filter_values.has_key?(filter_name.to_sym)
+    filter_name = filter_name.to_sym
+    validate_filter_name!(filter_name)
+    @filter_values.has_key?(filter_name)
   end
 
   def included
@@ -127,6 +142,14 @@ class FilterValues
   def require_any!(*filter_names)
     unless filter_names.any? { |fn| @filter_values.include?(fn.to_sym) }
       raise MissingFilterError.new(filter_names, all: false)
+    end
+  end
+
+  private
+
+  def validate_filter_name!(filter_name)
+    unless @filter_set.include?(filter_name)
+      raise ArgumentError.new("Unknown filter '#{filter_name}'")
     end
   end
 end

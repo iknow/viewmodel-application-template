@@ -5,23 +5,9 @@ require 'rails_helper'
 RSpec.describe 'Api::UsersController', type: :request do
   let_factory(:user)
 
-  # The demo app doesn't meaningfully have user abilities
-  RSpec.shared_examples 'with admin abilities' do |abilities|
-    before do
-      allow_any_instance_of(User).to receive(:effective_permissions) do |user|
-        if user.id == admin.id
-          abilities
-        else
-          []
-        end
-      end
-    end
-  end
-
-  RSpec.shared_examples 'with admin auth' do |abilities|
-    let_factory(:admin, :user)
+  shared_examples 'with admin auth' do |abilities|
+    let_factory(:admin, :user) { { abilities: } }
     let(:request_headers) { new_auth_with_abilities(admin) }
-    include_examples 'with admin abilities', abilities
   end
 
   describe 'GET /api/users' do
@@ -34,9 +20,7 @@ RSpec.describe 'Api::UsersController', type: :request do
     it_behaves_like 'rejects unprivileged auth', status: 403, code: 'AccessControl.Forbidden'
 
     context 'as an administrator' do
-      let_factory(:admin, :user)
-      include_examples 'with admin abilities', [Ability::VIEW_USERS]
-
+      include_examples 'with admin auth', [Ability::VIEW_USERS]
       it_behaves_like 'responds successfully with admin auth'
     end
   end
@@ -56,15 +40,28 @@ RSpec.describe 'Api::UsersController', type: :request do
     end
 
     context 'as an admin' do
-      let_factory(:admin, :user)
-      include_examples 'with admin abilities', [Ability::VIEW_USERS]
-
-      before do
-        allow(user).to receive(:effective_permissions).and_return([Ability::VIEW_USERS])
-      end
-
+      include_examples 'with admin auth', [Ability::VIEW_USERS]
       it_behaves_like 'responds successfully with admin auth'
     end
+  end
+
+    # /api/users/current includes additional supplementary data on top of /api/users/:id
+  describe 'GET /api/users/current' do
+    let(:request_method) { :get }
+    let(:request_url) { api_user_url(id: 'current') }
+    let(:request_headers) { new_auth_with_abilities(user) }
+
+    let(:expected_result) { be_a_viewmodel_response_of(UserView, id: user.id) }
+
+    local_expectations do
+      expect(response_supplementary_data(user.id, 'total_permissions'))
+            .to be_a_viewmodel_response_of(PermissionsView, id: nil)
+
+      expect(response_supplementary_data(user.id, 'authenticated_permissions'))
+            .to be_a_viewmodel_response_of(PermissionsView, id: nil)
+    end
+
+    it_behaves_like 'responds successfully with result'
   end
 
   CSV_ABILITIES = [

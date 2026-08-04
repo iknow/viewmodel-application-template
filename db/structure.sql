@@ -273,6 +273,17 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: user_abilities; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_abilities (
+    id uuid DEFAULT public.uuid_generate_v1mc() NOT NULL,
+    ability_id public.ability NOT NULL,
+    user_id uuid NOT NULL
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -388,6 +399,22 @@ ALTER TABLE ONLY public.pending_s3_deletions
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
+
+
+--
+-- Name: user_abilities user_abilities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_abilities
+    ADD CONSTRAINT user_abilities_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_abilities user_abilities_unique_on_user_id_and_ability_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_abilities
+    ADD CONSTRAINT user_abilities_unique_on_user_id_and_ability_id UNIQUE (user_id, ability_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -637,6 +664,20 @@ CREATE INDEX index_pending_s3_deletions_on_updated_at ON public.pending_s3_delet
 
 
 --
+-- Name: index_user_abilities_on_ability_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_abilities_on_ability_id ON public.user_abilities USING btree (ability_id);
+
+
+--
+-- Name: index_user_abilities_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_abilities_on_user_id ON public.user_abilities USING btree (user_id);
+
+
+--
 -- Name: index_users_on_interface_language_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -652,11 +693,27 @@ ALTER TABLE ONLY public.background_job_progresses
 
 
 --
+-- Name: user_abilities fk_rails_39341c4389; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_abilities
+    ADD CONSTRAINT fk_rails_39341c4389 FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: users fk_rails_9f605ef1f6; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT fk_rails_9f605ef1f6 FOREIGN KEY (interface_language_id) REFERENCES public.languages(id);
+
+
+--
+-- Name: user_abilities fk_rails_de15a6ad96; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_abilities
+    ADD CONSTRAINT fk_rails_de15a6ad96 FOREIGN KEY (ability_id) REFERENCES public.abilities(id);
 
 
 --

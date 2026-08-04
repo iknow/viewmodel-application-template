@@ -21,6 +21,7 @@
 #
 class User < ApplicationRecord
   belongs_to_enum :interface_language, class_name: 'Language'
+  has_many :user_abilities, dependent: :destroy
 
   validates :email, email: { use_blocklist: false }
   validates :name, length: { maximum: 20 }
@@ -28,8 +29,12 @@ class User < ApplicationRecord
   validates_all_not_null_columns!
   validates_all_string_columns!
 
-  # FIXME: the minimal demo has no model of user permissions
   def effective_permissions
-    []
+    abilities = user_abilities.map(&:ability)
+    Permissions.authenticated(abilities:)
+  end
+
+  def inactive?
+    false
   end
 end

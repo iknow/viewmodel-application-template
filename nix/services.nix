@@ -46,10 +46,11 @@ let
   start-opensearch = writeShellScriptBin "start-opensearch" ''
     #!${runtimeShell} -e
 
+    STATE_DIR="''${STATE_DIR:-${esHome}}"
     PORT="''${PORT:-9200}"
 
     network_host=''${OPENSEARCH_NETWORK_HOST:-_local_}
-    export OPENSEARCH_HOME=${esHome}
+    export OPENSEARCH_HOME="''${STATE_DIR}"
     export OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m -Djava.security.policy=${esJavaSecurityPolicy}"
 
     mkdir -p $OPENSEARCH_HOME
@@ -103,19 +104,49 @@ let
     '';
   };
 
+  postgresqlHbaConfig = writeTextFile {
+    name = "pg_hba.conf";
+    text = ''
+      # TYPE  DATABASE        USER            ADDRESS                 METHOD
+      # "local" is for Unix domain socket connections only
+      local   all             all                                     trust
+      # IPv4 local connections:
+      host    all             all             127.0.0.1/32            trust
+      # IPv6 local connections:
+      host    all             all             ::1/128                 trust
+      # Allow replication connections from localhost, by a user with the
+      # replication privilege.
+      local   replication     all                                     trust
+      host    replication     all             127.0.0.1/32            trust
+      host    replication     all             ::1/128                 trust
+    '';
+  };
+
   start-postgresql = writeShellScriptBin "start-postgresql" ''
     #!${runtimeShell} -e
 
     PORT="''${PORT:-5432}"
+    STATE_DIR="''${STATE_DIR:-${pgHome}}"
 
-    mkdir -p ${pgHome}
+    mkdir -p "$STATE_DIR"
 
     # Initialise the database.
-    if ! test -e ${pgHome}/PG_VERSION; then
-      ${postgresql}/bin/initdb -U rails -D ${pgHome} -E utf-8 --no-locale
+    if ! test -e $STATE_DIR/PG_VERSION; then
+      ${postgresql}/bin/initdb -U rails -D $STATE_DIR -E utf-8 --no-locale
     fi
 
-    ln -fs ${postgresqlConfig} ${pgHome}/postgresql.conf
+    ln -fs ${postgresqlConfig} $STATE_DIR/postgresql.conf
+
+    # When running in Docker Compose, allow exposing the database to the backend
+    rm -f $STATE_DIR/pg_hba.conf
+    if test -n "$TRUST_HOST"; then
+      (
+        cat ${postgresqlHbaConfig}
+        echo "host all all "$TRUST_HOST" trust"
+      ) > $STATE_DIR/pg_hba.conf
+    else
+      ln -fs ${postgresqlHbaConfig} $STATE_DIR/pg_hba.conf
+    fi
 
     # Configure Rails
     ${setupConfig "database" {
@@ -123,7 +154,7 @@ let
       RAILS_DATABASE_PORT = "$PORT";
     }}
 
-    exec ${postgresql}/bin/postgres -D ${pgHome} -i -p $PORT
+    exec ${postgresql}/bin/postgres -D $STATE_DIR -i -p $PORT
   '';
 
   start-memcached = writeShellScriptBin "start-memcached" ''
@@ -141,14 +172,15 @@ let
   start-redis = writeShellScriptBin "start-redis" ''
     #!${runtimeShell} -e
     PORT="''${PORT:-6379}"
+    STATE_DIR="''${STATE_DIR:-${redisHome}}"
 
     # Configure iknow
     ${setupConfig "redis" {
       REDIS_URL = "redis://127.0.0.1:$PORT";
     }}
 
-    mkdir -p ${redisHome}
-    exec ${redis}/bin/redis-server --dir ${redisHome} --port $PORT
+    mkdir -p "$STATE_DIR"
+    exec ${redis}/bin/redis-server --dir "$STATE_DIR" --port $PORT --protected-mode "''${PROTECTED_MODE:-yes}"
   '';
 in
 
@@ -162,12 +194,12 @@ in
 
   environment = buildEnv {
     name = "demoapp-services";
-    paths = [start-postgresql start-opensearch];
+    paths = [start-postgresql start-opensearch start-memcached start-redis];
   };
 
   stateDirs = {
     inherit pgHome;
   };
 
-  inherit start-opensearch start-postgresql;
+  inherit start-opensearch start-postgresql start-memcached start-redis;
 }

@@ -90,7 +90,7 @@ class Api::ApplicationController < ActionController::API
     # FIXME: the minimal demo has no model for assigning permissions to users
     @permissions ||=
       if current_resource_owner
-        Permissions.authenticated(abilities: current_resource_owner.effective_permissions)
+        current_resource_owner.effective_permissions
       else
         Permissions.unauthenticated
       end
