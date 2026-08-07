@@ -89,6 +89,9 @@ RSpec.configure do |config|
   config.include FactoryHelper
   config.include SharedExamplesLocalExtensionsHelper
 
+  # Experimental: forces Time.now to always advance
+  # config.include MonotonicTimeHelper
+
   # RSpec in default configuration includes a compatibility layer for the tagged
   # logging adapter in all of the Rails-specific example groups. If you say
   # `type: controller`, or `type: routing`, you will automatically get the

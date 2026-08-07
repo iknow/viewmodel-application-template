@@ -28,7 +28,7 @@ class PaginationConfig
     end
 
     add_pagination_order(:relevance, default_direction: 'desc') do
-      scope nil
+      scope { |direction| model_class.reorder(PostgresIndexedSearch::RANK_ATTRIBUTE => direction) }
       search { |direction| { '_score' => { order: direction } } }
     end
   end

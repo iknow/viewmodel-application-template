@@ -27,12 +27,16 @@ module UrlMatchers
 
   def extract_url_query(uri_string)
     uri = URI.parse(uri_string)
-    Rack::Utils.parse_query(uri.query)
+    return {} if uri.query.nil?
+
+    Faraday::NestedParamsEncoder.decode(uri.query)
   end
 
   def extract_url_fragment(uri_string)
     uri = URI.parse(uri_string)
-    Rack::Utils.parse_query(uri.fragment)
+    return {} if uri.fragment.nil?
+
+    Faraday::NestedParamsEncoder.decode(uri.fragment)
   end
 
   def extract_url_resource(uri_string)

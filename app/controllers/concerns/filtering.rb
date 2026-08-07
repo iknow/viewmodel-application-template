@@ -19,7 +19,7 @@ module Filtering
       # Always permit filtering by id: this provides an equivalent of a bulk GET
       controller.request_filter(:id) do
         aliases [:ids]
-        format ParamSerializers::ArrayOf.new(ParamSerializers::UUID, allow_singleton: true, allow_empty: false)
+        format ParamSerializers::QueryCollectionOf.new(ParamSerializers::UUID)
 
         scope { |ids| controller.model_class.where(id: ids) }
 
@@ -27,6 +27,21 @@ module Filtering
           {
             bool: {
               should: ids.map { |id| { term: { 'id' => id } } },
+            },
+          }
+        end
+      end
+
+      controller.request_filter(:no_id) do
+        aliases [:no_ids]
+        format ParamSerializers::QueryCollectionOf.new(ParamSerializers::UUID)
+
+        scope { |ids| controller.model_class.where.not(id: ids) }
+
+        search do |ids|
+          {
+            bool: {
+              must_not: ids.map { |id| { term: { 'id' => id } } },
             },
           }
         end
@@ -55,7 +70,8 @@ module Filtering
       matched_param_name = filter.names.detect { |name| params.has_key?(name) }
 
       if matched_param_name
-        parsed_filter_values[filter.name] = parse_param(matched_param_name, with: filter.format)
+        format = filter.format_for(parsed_filter_values)
+        parsed_filter_values[filter.name] = parse_param(matched_param_name, with: format)
       end
     end
 
@@ -72,7 +88,7 @@ module Filtering
     end
 
     if missing.present?
-      raise MissingFilterError.new(*missing.map(&:name), all: true)
+      raise MissingFilterError.new(missing.map(&:name), all: true)
     end
 
     parsed_filter_values

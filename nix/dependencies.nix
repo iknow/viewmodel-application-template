@@ -63,7 +63,7 @@ rec {
     disallowedRequisites = attrs.disallowedRequisites ++ [ stdenv.cc.cc ];
   });
 
-  postgresql = pkgs.postgresql_17;
+  postgresql = pkgs.postgresql_18;
   opensearch = pkgs.opensearch;
 
   psql = stdenv.mkDerivation {
@@ -95,7 +95,7 @@ rec {
 
   ociTools = pkgs.callPackage "${nix-utils}/oci" {};
 
-    waitfor = pkgs.callPackage ./waitfor.nix {};
+  waitfor = pkgs.callPackage ./waitfor.nix {};
 
   cloudflare-sandbox = pkgs.callPackage ./cloudflare-sandbox.nix {};
   sandbox-dlopen-stub = pkgs.callPackage ./sandbox-dlopen-stub {};
@@ -113,5 +113,4 @@ rec {
         darwinSandbox package options'
       else
         package;
-
 }

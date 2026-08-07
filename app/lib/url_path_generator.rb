@@ -2,7 +2,7 @@
 
 class UrlPathGenerator
   class << self
-    TEMPLATE_REGEX = /:(\w+)/
+    TEMPLATE_REGEX = /:([a-z]\w+)/
 
     def build(path_base, query_params, url_params)
       required_params = list_params(path_base)

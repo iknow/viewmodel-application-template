@@ -42,6 +42,18 @@ module JsonResponseHelper
     sd_entry[field]
   end
 
+  def no_response_supplementary_data(id, field)
+    meta = response_meta
+    expect(meta).to have_key('supplementary')
+    sd = meta['supplementary']
+    if sd.has_key?(id)
+      sd_entry = sd[id]
+      !sd_entry.has_key?(field)
+    else
+      true
+    end
+  end
+
   def be_a_viewmodel_response_of(viewmodel, id: a_uuid, **attrs)
     matcher = be_a(Hash) & include(ViewModel::TYPE_ATTRIBUTE => viewmodel.view_name)
     matcher &= include(attrs.stringify_keys) if attrs.present?

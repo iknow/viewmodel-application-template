@@ -108,19 +108,20 @@ class ApplicationCsv
     status 400
     code 'CSV.DuplicateIds'
 
-    attr_reader :ids
+    attr_reader :ids, :column
 
-    def initialize(ids)
+    def initialize(ids, column = 'id')
       @ids = ids
+      @column = column
       super()
     end
 
     def detail
-      "Multiple rows with the same id are not allowed: #{ids}"
+      "Multiple rows with the same unique #{column} are not allowed: #{ids}"
     end
 
     def meta
-      { ids: }
+      { ids:, column: }
     end
   end
 
@@ -345,6 +346,10 @@ class ApplicationCsv
       columns.values.select(&:writable?).map { |c| c.name.to_s }
     end
 
+    def id_column?
+      true
+    end
+
     # Default columns for reading are all readable non-aggregate columns
     def default_serialize_columns
       columns.values.select { |c| c.readable? && c.aggregates.blank? }.map { |c| c.name.to_s }
@@ -519,9 +524,7 @@ class ApplicationCsv
     column_names.to_a
   end
 
-  def serialize_template(column_names, encoding: Encoding::UTF_8, request_filters:, language:)
-    i18n_scope = self.class.name.underscore.split('/')
-
+  def serialize_template(column_names, encoding: Encoding::UTF_8, request_filters:, language:, human_readable_column_names: false)
     columns = pick_columns(column_names, request_filters:)
     assert_writable(columns)
 
@@ -533,7 +536,9 @@ class ApplicationCsv
       columns.to_h { |c| [c.name, c.template_example(i18n_scope)] }
     end
 
-    to_csv_file(column_names, encoding:) do |csv|
+    header_names = columns_to_header_names(columns, language:, human_readable_column_names:)
+
+    to_csv_file(header_names, encoding:) do |csv|
       if descriptions.any? { |name, description| name != :id && description }
         description_row = columns.map { |c| "# #{descriptions[c.name]}" }
         csv << description_row
@@ -546,10 +551,12 @@ class ApplicationCsv
     end
   end
 
-  def serialize(scope, column_names, request_filters:, lock: nil, limit:, timezone:, encoding: Encoding::UTF_8, aggregate_range: nil, serialize_context:)
+  def serialize(scope, column_names, request_filters:, lock: nil, limit:, timezone:, encoding: Encoding::UTF_8, aggregate_range: nil, serialize_context:, language: Language::EN, human_readable_column_names: false)
     set_context_timezone(timezone, serialize_context)
 
     columns = pick_columns(column_names, request_filters:)
+    header_names = columns_to_header_names(columns, language:, human_readable_column_names:)
+
     assert_readable(columns)
 
     aggregates = construct_aggregates(columns, aggregate_range:)
@@ -559,7 +566,7 @@ class ApplicationCsv
     rows = 0
     truncated = false
 
-    result = to_csv_file(column_names, encoding:) do |csv|
+    result = to_csv_file(header_names, encoding:) do |csv|
       viewmodel_class.transaction do
         scope = scope.limit(limit + 1) if limit
         scope = scope.lock(lock) if lock
@@ -640,7 +647,7 @@ class ApplicationCsv
 
       column_names = (column_names + forced_columns.keys).uniq
 
-      unless column_names.delete('id')
+      if self.class.id_column? && !column_names.delete('id')
         raise MissingIdColumn.new
       end
 
@@ -651,20 +658,27 @@ class ApplicationCsv
       # We want to return any readable columns, in the order supplied (except
       # for id), to allow callers to return the deserialized results with
       # matching columns.
-      readable_column_names = ['id', *column_names]
+      readable_column_names = column_names.dup
+      readable_column_names.prepend('id') if self.class.id_column?
       readable_column_names.delete_if do |name|
         columns.any? { |c| c.name.to_s == name && c.write_only? }
       end
 
+      # If defined, allow the CSV class to prevalidate the CSV file to (for example) check for duplicate
+      prevalidate_csv_file(csvfile)
+
       # Compute crutches
-      specified_ids = load_csv_ids(csvfile)
-
-      if (duplicate_ids = duplicates(specified_ids)).present?
-        raise DuplicateIds.new(duplicate_ids)
-      end
-
       crutch_names = columns.flat_map(&:deserialization_crutches).uniq
-      crutches = load_crutches(crutch_names, ids: specified_ids, request_filters:, context: deserialize_context)
+
+      if self.class.id_column?
+        specified_ids = load_csv_column(csvfile, 'id')
+
+        if (duplicate_ids = duplicates(specified_ids)).present?
+          raise DuplicateIds.new(duplicate_ids, 'id')
+        end
+
+        crutches = load_crutches(crutch_names, ids: specified_ids, request_filters:, context: deserialize_context)
+      end
 
       results = []
       errors = []
@@ -673,8 +687,13 @@ class ApplicationCsv
         csv = CSV.new(csvfile, headers: true, row_sep: :auto, skip_lines: /^"?#/)
 
         csv.each.with_index do |row, row_number|
-          id = parse_row_id(row)
-          row_crutches = crutches.transform_values { |c| c[id] }
+          if self.class.id_column?
+            id = parse_row_id(row)
+            row_crutches = crutches.transform_values { |c| c[id] }
+          else
+            id = nil
+            row_crutches = crutch_names.index_with(nil)
+          end
 
           data, col_errors = construct_update_data(id, row, columns:, row_crutches:, forced_columns:, deserialize_context:)
 
@@ -725,6 +744,8 @@ class ApplicationCsv
   end
 
   private
+
+  def prevalidate_csv_file(csvfile); end
 
   def pick_columns(column_names, request_filters:, in_defined_order: false)
     dynamic_columns = {}
@@ -877,15 +898,22 @@ class ApplicationCsv
     stream.seek(pos, IO::SEEK_SET)
   end
 
-  def load_csv_ids(csvfile)
-    ids = []
+  def load_csv_column(csvfile, column_name)
+    values, _ = load_csv_columns(csvfile, column_name)
+    values
+  end
+
+  def load_csv_columns(csvfile, *column_names)
+    values = Array.new(column_names.length, [])
 
     each_csv_row(csvfile) do |row|
-      id = row['id']
-      ids << id if id
+      column_names.each_with_index do |column_name, i|
+        value = row[column_name]
+        values[i] << value if value
+      end
     end
 
-    ids
+    values
   end
 
   CrutchEnv = Value.new(:request_filters, :context) do
@@ -1005,5 +1033,22 @@ class ApplicationCsv
 
   def new_view
     viewmodel_class.for_new_model
+  end
+
+  def i18n_scope
+    self.class.name.underscore.split('/')
+  end
+
+  def human_readable_name(column_name, language)
+    # .to_s because if the column_name is a symbol, Rails will attempt to look it up as a backup key and return a "translation missing" boilerplate string
+    I18n.t("#{column_name}.name", scope: i18n_scope, default: column_name.to_s, locale: language.code)
+  end
+
+  def columns_to_header_names(columns, language:, human_readable_column_names:)
+    columns.map do |column|
+      next column.name unless human_readable_column_names
+
+      human_readable_name(column.name, language)
+    end
   end
 end

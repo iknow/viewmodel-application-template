@@ -5,14 +5,14 @@ module FactoryHelper
 
   # Select a uuid whose final component is the line number of the call location.
   # To select a call location from further up the stack, pass the `depth` parameter.
-  def self.caller_uuid(depth: 1)
+  def self.caller_uuid(depth: 0)
     loc = caller_locations(depth + 1, 1).first
     caller_lineno = loc.lineno
     SecureRandom.uuid.gsub(/.{12}$/, ('%0.12d' % caller_lineno))
   end
 
   class_methods do
-    def caller_uuid(depth: 1)
+    def caller_uuid(depth: 0)
       FactoryHelper.caller_uuid(depth: depth + 1)
     end
 
@@ -81,7 +81,7 @@ module FactoryHelper
     end
   end
 
-  def caller_uuid(depth: 1)
+  def caller_uuid(depth: 0)
     FactoryHelper.caller_uuid(depth: depth + 1)
   end
 end

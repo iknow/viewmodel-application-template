@@ -3,6 +3,7 @@
 class Api::UsersController < Api::ViewModelController
   self.viewmodel_class = UserView
   self.access_control = UserAccessControl
+  search_with UserSearch
 
   include CsvRendering
   self.csv_class = UserCsv

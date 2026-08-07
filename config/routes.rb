@@ -6,6 +6,7 @@ Rails.application.routes.draw do
   namespace :api, defaults: { route_viewmodel: nil } do
     arvm_resources :users do
       collection do
+        get 'search'
         get 'csv', action: :csv_index
         get 'csv/template', action: :csv_template
         post 'csv', action: :csv_update

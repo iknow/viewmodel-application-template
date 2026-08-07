@@ -9,5 +9,7 @@ class Aggregates::ExampleAggregates < Aggregates::ApplicationAggregate
     Ability.joins('JOIN users ON (true)')
   end
 
-  member :total_abilities, -> { Ability.select('count(*) AS total_abilities') }
+  member :total_abilities do
+    Ability.select('count(*) AS total_abilities')
+  end
 end

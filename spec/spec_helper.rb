@@ -14,7 +14,27 @@
 # the additional setup, and require it from the spec files that actually need
 # it.
 #
-# See https://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
+# The `.rspec` file also contains a few flags that are not defaults but that
+# users commonly want.
+#
+# See http://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
+
+module RSpecCleanNixStoreExtensions
+  def backtrace_line(line)
+    result = super
+    return result if result.nil?
+
+    result = result.sub(%r{\A/nix/store/[^/]+}, '[NIX]')
+    result.sub(%r{\A\[NIX\]/lib/ruby/gems/\d\.\d\.\d/gems}, '[GEMS]')
+  end
+end
+
+module RSpec::Core
+  class BacktraceFormatter
+    prepend RSpecCleanNixStoreExtensions
+  end
+end
+
 RSpec.configure do |config|
   # include lines from iknow_view_models in the backtrace
   config.backtrace_inclusion_patterns << /iknow_view_models/

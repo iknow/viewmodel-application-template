@@ -15,7 +15,8 @@ class Aggregates::ApplicationAggregate
     def calculate_aggregates(key, scope, range, aggregates: nil)
       query = scope
       query = query.merge(self.range_scope(range)) if requires_range?
-      query = query.merge(self.aggregate_scope(aggregates:)).group(key).select("#{key} AS _entity_id")
+      query = query.merge(self.aggregate_scope(aggregates:, range:)).group(key).select("#{key} AS _entity_id")
+
       rows = model_class.connection.select_all(query.to_sql)
 
       # select_all doesn't parse Interval columns into Durations by default.
@@ -87,7 +88,7 @@ class Aggregates::ApplicationAggregate
       query = scope
         .select(Arel.sql("#{key} AS _entity_id"))
         .select(Arel.sql("#{period_start_sql} AS _period_start"))
-        .merge(self.aggregate_scope)
+        .merge(self.aggregate_scope(range: time_range))
         .merge(self.range_scope(time_range))
         .group(key, :_period_start)
         .order(key, :_period_start)
@@ -128,7 +129,40 @@ class Aggregates::ApplicationAggregate
       self.model_class.intersecting(range)
     end
 
-    def aggregate_scope(aggregates: nil)
+    # Each aggregate `member` is evaluated in the context of an AggregateContext
+    # environment which wraps the ApplicationAggregate type to provide details
+    # of the particular invocation such as the time range.
+    AggregateContext = Value.new(:aggregate_class, :range) do
+      def initialize(aggregate_class, range)
+        if range.nil? && aggregate_class.requires_range?
+          raise ArgumentError.new("Range required for #{aggregate_class.name}")
+        end
+
+        super
+      end
+
+      def range_sql
+        raise RuntimeError.new('Range was not provided') unless range
+
+        model_class.sanitize_sql_array(['tsrange(?, ?, ?)', *model_class.psql_range(range)])
+      end
+
+      def method_missing(attr, ...)
+        if aggregate_class.respond_to?(attr)
+          aggregate_class.public_send(attr, ...)
+        else
+          super
+        end
+      end
+
+      def respond_to_missing?(attr, _include_all = false)
+        aggregate_class.respond_to?(attr) || super
+      end
+    end
+
+    def aggregate_scope(aggregates: nil, range: nil)
+      context = AggregateContext.with(aggregate_class: self, range:)
+
       queries =
         if aggregates
           self.members.values_at(*aggregates.map(&:to_s))
@@ -136,7 +170,9 @@ class Aggregates::ApplicationAggregate
           self.members.values
         end
 
-      queries.inject(self.model_class.all) { |scope, query| scope.merge(query.call) }
+      queries.inject(self.model_class.all) do |scope, query|
+        scope.merge(context.instance_exec(&query))
+      end
     end
 
     def aggregate_name
@@ -169,7 +205,7 @@ class Aggregates::ApplicationAggregate
       scopes[other_class] = [scope, key]
     end
 
-    def member(name, query)
+    def member(name, &query)
       attr_accessor name
 
       members[name.to_s] = query

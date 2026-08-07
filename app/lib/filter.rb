@@ -86,6 +86,14 @@ Filter = Value.new(:name,
     default != Filter::NO_DEFAULT
   end
 
+  def format_for(filters)
+    if format.is_a?(Proc)
+      format.call(filters)
+    else
+      format
+    end
+  end
+
   def default_value(filters)
     if default.is_a?(Proc)
       default.call(filters)

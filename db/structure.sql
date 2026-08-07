@@ -284,6 +284,16 @@ CREATE TABLE public.user_abilities (
 
 
 --
+-- Name: user_indexes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_indexes (
+    user_id uuid NOT NULL,
+    search_index tsvector
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -678,6 +688,20 @@ CREATE INDEX index_user_abilities_on_user_id ON public.user_abilities USING btre
 
 
 --
+-- Name: index_user_indexes_on_search_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_indexes_on_search_index ON public.user_indexes USING gin (search_index);
+
+
+--
+-- Name: index_user_indexes_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_user_indexes_on_user_id ON public.user_indexes USING btree (user_id);
+
+
+--
 -- Name: index_users_on_interface_language_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -717,12 +741,21 @@ ALTER TABLE ONLY public.user_abilities
 
 
 --
+-- Name: user_indexes fk_rails_f0ea3f065d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_indexes
+    ADD CONSTRAINT fk_rails_f0ea3f065d FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260811052709'),
 ('20260710103801'),
 ('20260327105945'),
 ('20260325124923'),

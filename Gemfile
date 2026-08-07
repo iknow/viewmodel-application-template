@@ -94,6 +94,8 @@ gem 'base_x'
 # Parser combinator library
 gem 'raabro'
 
+gem 'redcarpet' # Markdown parser
+
 gem 'fastimage'  # parses image size and type without reading entire image
 gem 'mime-types' # registry of MIME content types
 gem 'ruby-filemagic' # Bindings to magic library (detect file types from content)

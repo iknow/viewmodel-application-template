@@ -13,4 +13,11 @@ class UserView < ApplicationView
 
   include ConstrainedTimestamps
   timestamp_attributes
+
+  def after_deserialize(deserialize_context:, changes:)
+    return unless changes.changed_owned_tree?
+
+    # Update the search index
+    UserSearch.import!([model.id])
+  end
 end

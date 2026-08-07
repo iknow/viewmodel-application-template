@@ -5,20 +5,23 @@ class PostgresIndexedSearch < ApplicationSearch
     def uses_scope_filters?
       true
     end
+
+    def model_class
+      raise RuntimeError.new('Abstract method')
+    end
   end
+
+  RANK_ATTRIBUTE = '__ts_rank'
+
+  delegate :model_class, to: :class
 
   def initialize(query_string, translation_language: nil, page:, filters:, controller:, filter_only: false)
     super()
-
-    if filter_only
-      raise ArgumentError.new('filter_only is redundant with PostgresIndexedSearch')
-    end
-
     @controller = controller
     @supplementary_fields = []
     @translation_languages = [translation_language] if translation_language
 
-    query = build_query(query_string)
+    query = filter_only ? model_class.all : build_query(query_string)
     query = filter_query(query, filters)
     query = paginate_query(query, page, filters)
     query = select_fields(query)
@@ -28,7 +31,7 @@ class PostgresIndexedSearch < ApplicationSearch
   def load_models(lock: nil)
     @load_models ||=
       begin
-        scope = query
+        scope = @query
         scope.lock(lock) if lock
         scope.to_a
       end
@@ -40,7 +43,7 @@ class PostgresIndexedSearch < ApplicationSearch
 
   # ES offers this, but Postgres doesn't without extra work.
   def total
-    nil
+    size
   end
 
   def supplementary_data
@@ -61,10 +64,6 @@ class PostgresIndexedSearch < ApplicationSearch
     @supplementary_fields << field_name.to_s
   end
 
-  def model_class
-    raise RuntimeError.new('Abstract method')
-  end
-
   def search_scope
     model_class.all
   end
@@ -81,19 +80,21 @@ class PostgresIndexedSearch < ApplicationSearch
       .joins("CROSS JOIN websearch_to_tsquery('english', #{quoted_string}) query")
       .where("query @@ #{expression}")
       .select("#{model_class.table_name}.*")
-      .select("ts_rank_cd(#{expression}, query) AS ts_rank")
+      .select("ts_rank_cd(#{expression}, query) AS #{RANK_ATTRIBUTE}")
   end
 
   def filter_query(query, filters)
     return query unless filters
 
-    query.merge(filters.scope(controller: @controller))
+    filter_scope = filters.scope(controller: @controller)
+    return query unless filter_scope
+
+    query.merge(filter_scope)
   end
 
   def paginate_query(query, page, filters)
     if page
-      scope = query.merge(page.ordering_scope(filters, controller: @controller))
-      page.pagination_scope(scope)
+      page.apply_pagination(query, filters, controller: @controller)
     else
       query.limit(MAX_UNPAGINATED_RESULTS)
     end

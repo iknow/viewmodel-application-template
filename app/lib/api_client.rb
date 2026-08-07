@@ -66,6 +66,7 @@ class ApiClient
       end
     end
 
+    # Form body using the Rack conventions such as `array[]=x` and `map[key]=value` to encode nested structures.
     NestedForm('application/x-www-form-urlencoded') do
       def serialize(body)
         Rack::Utils.build_nested_query(body)

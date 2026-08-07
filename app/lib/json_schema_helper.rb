@@ -83,4 +83,8 @@ class JsonSchemaHelper
   def enum(members)
     string(enum: members.map(&:to_s))
   end
+
+  def timestamp
+    string(format: 'date-time')
+  end
 end

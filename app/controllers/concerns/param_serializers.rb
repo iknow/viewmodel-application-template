@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# rubocop:disable Lint/NestedMethodDefinition, Lint/MissingCopEnableDirective
+# rubocop:disable Lint/NestedMethodDefinition, Lint/MissingCopEnableDirective, RuboCop/ParamSerializerNamespace
 
 module ParamSerializers
   def self.get_namespace(base_ns, *parts)
@@ -639,6 +639,26 @@ module ParamSerializers
     set_singleton!
   end
 
+  class AnchoredTime < Time
+    def initialize(anchor)
+      @anchor = anchor
+      super()
+    end
+
+    def load(str)
+      if str.start_with?('+') || str.start_with?('-')
+        if @anchor.nil?
+          raise LoadError.new('Cannot parse time as anchor-relative duration: missing anchor')
+        end
+
+        duration = FixedDuration.load(str)
+        @anchor + duration
+      else
+        super
+      end
+    end
+  end
+
   class UnixTimestamp < IknowParams::Serializer::Time
     def load(str)
       unix_time = IknowParams::Serializer::Integer.load(str)
@@ -739,10 +759,87 @@ module ParamSerializers
     set_singleton!
   end
 
+  class Flag < IknowParams::Serializer::Boolean
+    def load(str)
+      value = super
+      raise LoadError.new("Invalid flag: #{str.inspect}") unless value
+
+      value
+    end
+
+    def matches_type?(val)
+      val == true
+    end
+
+    set_singleton!
+    json_value!
+  end
+
+  # Validates a serializer value using ActiveModel validations.
+  class Validated < IknowParams::Serializer
+    attr_reader :serializer, :validator_model
+
+    class ActiveModelShim
+      include ActiveModel::Validations
+
+      attr_reader :target
+
+      def initialize(target)
+        @target = target
+        super()
+      end
+
+      class << self
+        def model_name
+          ActiveModel::Name.new(self, nil, 'AnonymousShim')
+        end
+
+        def validate_value(value)
+          instance = self.new(value)
+          unless instance.valid?
+            instance.errors.messages_for(:target)
+          end
+        end
+      end
+    end
+
+    def initialize(serializer, **validation_options)
+      @serializer = serializer
+
+      @validator_model = ::Class.new(ActiveModelShim)
+      validator_model.validates(:target, **validation_options)
+
+      # clazz is unknown at construction time
+      super(nil)
+    end
+
+    delegate :clazz, to: :serializer
+
+    def load(value)
+      loaded_value = serializer.load(value)
+      matches_type!(loaded_value, err: LoadError)
+      loaded_value
+    end
+
+    def dump(value, json: false)
+      matches_type!(value)
+      serializer.dump(value, json:)
+    end
+
+    def matches_type!(value, err: DumpError)
+      errors = validator_model.validate_value(value)
+      if errors.present?
+        raise err.new("Is not valid: #{errors.join(', ')}")
+      end
+    end
+  end
+
   class LowercaseString < IknowParams::Serializer::String
     def load(string)
       super.downcase
     end
+
+    set_singleton!
   end
 
   class Base64 < IknowParams::Serializer
@@ -973,6 +1070,15 @@ module ParamSerializers
     end
 
     json_value!
+    set_singleton!
+  end
+
+  class MoneyFormatter < ParamSerializers::BigDecimal
+    def dump(val, json: false)
+      matches_type!(val)
+      format('%.2f', val)
+    end
+
     set_singleton!
   end
 end

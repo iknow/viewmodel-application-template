@@ -71,7 +71,8 @@ class Api::ViewModelController < Api::ApplicationController
   def index(viewmodel_class: self.viewmodel_class, scope: nil, serialize_context: new_serialize_context(viewmodel_class:), prerenderer: nil)
     pre_rendered = with_database_timeout do
       viewmodel_class.transaction do
-        strategy = parse_param(:resolution_strategy, with: LookupStrategy::Serializer, default: default_resolution_strategy)
+        strategy = current_resolution_strategy
+
         views = resolve_views(scope, current_filters, current_page, viewmodel_class:, serialize_context:, strategy:)
 
         load_context_data(views, context: serialize_context)
@@ -98,8 +99,7 @@ class Api::ViewModelController < Api::ApplicationController
     scope = merge_scopes(scope, current_filters.scope(controller: self))
 
     if current_page
-      scope = merge_scopes(scope, current_page.ordering_scope(current_filters, controller: self))
-      scope = current_page.pagination_scope(scope)
+      scope = current_page.apply_pagination(scope, current_filters, controller: self)
     end
 
     with_database_timeout do
@@ -143,8 +143,7 @@ class Api::ViewModelController < Api::ApplicationController
                                        with: ParamSerializers::Language::Insensitive,
                                        default: nil)
 
-    validate_lookup_strategy!(nil, current_filters, current_page,
-                              strategy: LookupStrategy::Search)
+    validate_lookup_strategy!(nil, current_filters, current_page, strategy: LookupStrategy::Search)
 
     pre_rendered = with_database_timeout do
       viewmodel_class.transaction do
@@ -190,6 +189,10 @@ class Api::ViewModelController < Api::ApplicationController
     self.class.default_search_class
   end
 
+  def current_resolution_strategy
+    parse_param(:resolution_strategy, with: LookupStrategy::Serializer, default: default_resolution_strategy)
+  end
+
   def default_resolution_strategy
     if self.class.searchable?
       LookupStrategy::Either
@@ -207,9 +210,8 @@ class Api::ViewModelController < Api::ApplicationController
     end
   end
 
-  # Use scope (filtered database lookup) or search (full-text search) to resolve
-  # views matching the provided filters, optionally paginated by the provided
-  # page
+  # Use ActiveRecord or ElasticSearch to resolve views matching the provided
+  # filters, optionally paginated by the provided page
   def resolve_views(scope, filters, page, viewmodel_class:, serialize_context:, strategy:)
     resolved_strategy = validate_lookup_strategy!(scope, filters, page, strategy:)
 
@@ -219,8 +221,7 @@ class Api::ViewModelController < Api::ApplicationController
       scope = merge_scopes(scope, filters.scope(controller: self))
 
       if page
-        scope = merge_scopes(scope, page.ordering_scope(filters, controller: self))
-        scope = page.pagination_scope(scope)
+        scope = current_page.apply_pagination(scope, filters, controller: self)
       end
 
       views = viewmodel_class.load(scope:, eager_include: false)
@@ -256,9 +257,18 @@ class Api::ViewModelController < Api::ApplicationController
   # request, optionally constrained to the `strategy` parameter. Returns nil if
   # no matching strategy could be identified.
   def resolve_lookup_strategy(scope, filters, page, strategy: LookupStrategy::Either)
+    # Postgres backed search uses the same scopes for filtering and pagination as listing.
+    if search_class&.uses_scope_filters?
+      page_searchable = page.can_scope?
+      filters_searchable = filters.can_scope?
+    else
+      page_searchable = page.can_search?
+      filters_searchable = filters.can_search?
+    end
+
     if strategy.can_scope? && filters.can_scope? && (page.nil? || page.can_scope?)
       LookupStrategy::Scope
-    elsif strategy.can_search? && scope.nil? && filters.can_search? && (page.nil? || page.can_search?)
+    elsif strategy.can_search? && scope.nil? && filters_searchable && (page.nil? || page_searchable)
       LookupStrategy::Search
     else
       nil

@@ -5,6 +5,7 @@ require 'rails_helper'
 RSpec.describe DatabaseTimeout do
   describe '.with_timeout' do
     before(:all) do
+      without_monotonic_time! if respond_to?(:without_monotonic_time!)
       self.use_transactional_tests = false
     end
 

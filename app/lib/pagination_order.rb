@@ -9,9 +9,18 @@
 # `search`: An ElasticSearch `sort` specifier. Specified as a block taking
 #           a direction and returning the sort. Defaults to ordering by the
 #           field matching `name`
-PaginationOrder = Value.new(:name, :default_direction, :scope, :search, aliases: []) do
+PaginationOrder = Value.new(:name, :default_direction, :scope, :search, aliases: [], wrap_scope: false) do
   @builder = KeywordBuilder.create(self, constructor: :with)
   singleton_class.delegate :build!, to: :@builder
+
+  # If the underlying scope uses GROUP BY or DISTINCT, and the ordering scope
+  # introduces any additional joins or columns, we want to be able to ensure
+  # that they don't affect the behavior of the grouping/distinct. By setting
+  # `wrap_scope`, the original query will be wrapped in a subquery before the
+  # ordering scope is merged in.
+  def wrap_scope?
+    wrap_scope
+  end
 
   def can_scope?
     scope.present?

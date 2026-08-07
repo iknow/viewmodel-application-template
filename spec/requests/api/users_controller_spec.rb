@@ -23,6 +23,35 @@ RSpec.describe 'Api::UsersController', type: :request do
       include_examples 'with admin auth', [Ability::VIEW_USERS]
       it_behaves_like 'responds successfully with admin auth'
     end
+
+    context 'filtering' do
+      include_examples 'with admin auth', [Ability::VIEW_USERS]
+      context 'by email' do
+        let_factory(:distractor, :user)
+
+        it_behaves_like 'a filtered request' do
+          let(:filters) { { email: admin.email } }
+          let(:expected_result) { admin }
+        end
+      end
+    end
+  end
+
+  describe 'GET /api/users/search' do
+    let(:request_method) { :get }
+    let(:request_url) { search_api_users_url }
+    let(:request_params) { { query: 'Taro' } }
+    let_factory_options(:user) { { name: 'Example Taro' } }
+    before { UserSearch.import!([user.id]) }
+    let(:expected_result) { contain_exactly(be_a_viewmodel_response_of(UserView, id: user.id)) }
+
+    it_behaves_like 'requires login', status: 403, code: 'AccessControl.Forbidden'
+    it_behaves_like 'rejects unprivileged auth', status: 403, code: 'AccessControl.Forbidden'
+
+    context 'as an administrator' do
+      include_examples 'with admin auth', [Ability::VIEW_USERS]
+      it_behaves_like 'responds successfully with admin auth'
+    end
   end
 
   describe 'GET /api/user/:id' do

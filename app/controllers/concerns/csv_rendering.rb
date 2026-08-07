@@ -37,9 +37,10 @@ module CsvRendering
     columns = parse_array_param(:columns, default: nil)
     columns ||= csv.default_template_columns(request_filters: current_filters)
     encoding = parse_param(:encoding, with: ParamSerializers::Encoding, default: Encoding::UTF_8)
-    language = parse_param(:csv_language, with: ParamSerializers::Language, default: Language::EN)
+    language = parse_csv_language
+    human_readable_column_names = parse_human_readable_column_names
 
-    csv_file = csv.serialize_template(columns, encoding:, request_filters: current_filters, language:)
+    csv_file = csv.serialize_template(columns, encoding:, request_filters: current_filters, language:, human_readable_column_names:)
     filename = "#{viewmodel_class.view_name.underscore}_template.csv"
     send_data(csv_file.read, { type: 'text/csv', filename: })
   end
@@ -56,11 +57,14 @@ module CsvRendering
     timezone = parse_param(:timezone, with: ParamSerializers::Timezone)
     aggregate_range = parse_param(:aggregate_range, with: ParamSerializers::ExclusiveTimeRange, default: nil)
     encoding = parse_param(:encoding, with: ParamSerializers::Encoding, default: Encoding::UTF_8)
+    language = parse_csv_language
+    human_readable_column_names = parse_human_readable_column_names
+
     limit = [current_page&.page_size, CSV_LIMIT].compact.min
     scope = merge_scopes(scope, current_filters.scope)
 
     csv_file, rows, truncated = csv.serialize(
-      scope, column_names, request_filters: current_filters, encoding:, limit:, lock:, timezone:, aggregate_range:, serialize_context:)
+      scope, column_names, request_filters: current_filters, encoding:, limit:, lock:, timezone:, aggregate_range:, serialize_context:, human_readable_column_names:, language:)
 
     filename = "#{viewmodel_class.view_name.underscore}_#{Time.now.utc.strftime('%Y%m%d%H%M%S')}.csv"
     url = upload_csv_file(csv_file, filename)
@@ -114,5 +118,13 @@ module CsvRendering
   def upload_csv_file(csv_file, download_filename)
     disposition = ActionDispatch::Http::ContentDisposition.format(disposition: 'attachment', filename: download_filename)
     S3Client.upload_to_inbox(csv_file, content_type: 'text/csv', options: { content_disposition: disposition })
+  end
+
+  def parse_csv_language
+    parse_param(:csv_language, with: ParamSerializers::Language, default: Language::EN)
+  end
+
+  def parse_human_readable_column_names
+    parse_boolean_param(:human_readable_column_names, default: false)
   end
 end

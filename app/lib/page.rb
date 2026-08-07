@@ -3,26 +3,42 @@
 # A parsed pagination result, specifying a given order and window
 Page = Value.new(:name, :order, :direction, :start, :page_size, :compute_total_count) do
   # Apply this Page's ordering to the scope
-  def ordering_scope(filter_values, controller: nil)
-    order.scope_for(direction, filter_values, controller:)
-  end
+  def apply_pagination(scope, filter_values, controller: nil)
+    ordering_scope = order.scope_for(direction, filter_values, controller:)
 
-  # Limit the scope to this Page and compute totals. Wraps the scope rather than
-  # returning a scope to be merged because a subquery may be necessary for counting.
-  def pagination_scope(scope)
-    if compute_total_count?
-      # Nest the original scope into a subquery and add a window function to count total results
-      query_sql = scope.to_sql
-      model = scope.klass
-      scope = model.from("(#{query_sql}) pagination_nested_scope")
-                .select('pagination_nested_scope.*', 'count(*) OVER () AS pagination_total_count')
+    if scope.nil?
+      scope = ordering_scope.klass.all
     end
 
-    scope = scope.offset(start) if start > 0
+    if order.wrap_scope? || compute_total_count?
+      scope = wrap_scope(scope)
+    end
+
+    scope = scope.merge(ordering_scope)
+
+    # For discussion of the performance implications of this, see
+    # https://github.com/iknow/eikaiwa_content/pull/3564#issuecomment-3957624757
+    if compute_total_count?
+      scope = scope.select('count(*) OVER () AS pagination_total_count')
+    end
+
+    if start > 0
+      scope = scope.offset(start)
+    end
+
     # Request one more record than the page size so we can determine whether
     # we're the last page even if we don't have the total count.
-    scope = scope.limit(page_size + 1) if size_limit?
+    if size_limit?
+      scope = scope.limit(page_size + 1)
+    end
+
     scope
+  end
+
+  def wrap_scope(scope)
+    model = scope.klass
+    model.from(scope, model.table_name)
+      .select("#{PG::Connection.quote_ident(model.table_name)}.*")
   end
 
   def compute_total_count?

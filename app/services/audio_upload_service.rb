@@ -50,7 +50,7 @@ class AudioUploadService < MediaUploadService
       rescue Mp3InfoError
         raise ParseError.new(provided_content_type, 'could not parse file details')
       ensure
-        io.rewind
+        io.rewind unless io.closed?
       end
 
     duration = info.length.seconds
@@ -119,7 +119,7 @@ class AudioUploadService < MediaUploadService
   rescue ArgumentError => e
     raise ParseError.new(e.message)
   ensure
-    io.rewind
+    io.rewind unless io.closed?
   end
 
   # Obtain an IO representing enough of the file to determine the duration,

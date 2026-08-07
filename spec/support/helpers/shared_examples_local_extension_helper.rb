@@ -48,6 +48,18 @@ module SharedExamplesLocalExtensionsHelper
       end
     end
 
+    def reset_local_expectations!
+      mod = Module.new
+      mod.define_method(:additional_expectations) do
+        # reflectively discharge parent expectations while not actually calling
+        # them
+        self.class.ancestors.each do |ancestor|
+          ancestor.expectations_evaluated! if ancestor.respond_to?(:expectations_evaluated!)
+        end
+      end
+      self.prepend(mod)
+    end
+
     def default_rejection_status
       403
     end
