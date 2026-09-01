@@ -291,7 +291,9 @@ class Api::ViewModelController < Api::ApplicationController
       when !page.size_limit?
         results.count
       when results.empty?
-        0
+        # We can only confidently say that there's no items if we're on the first page.
+        # Otherwise, we can't say anything, because we don't know whether the previous page exists either.
+        page.start == 0 ? 0 : nil
       when page.compute_total_count?
         results.first.model.pagination_total_count
       else
