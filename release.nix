@@ -60,7 +60,7 @@ let
     ] ++ eikaiwaPkgs.runtimeDependencies;
     includes = [
       eikaiwaPkgs.postgresql.lib
-      pkgs.cacert
+      eikaiwaPkgs.cacert
     ];
   };
 
@@ -237,7 +237,7 @@ in
           # Disabled while debugging stability issues.
           # "RUBYOPT=--yjit"
           "BUNDLE_WITHOUT=development:test"
-          "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+          "SSL_CERT_FILE=${eikaiwaPkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
         ];
         Entrypoint = [ "/data/app/entrypoints/start-server" ];
         Cmd = [ "-C" "config/puma.rb" ];

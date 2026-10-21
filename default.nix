@@ -4,7 +4,7 @@
 
 let
   dependencies = import ./nix/dependencies.nix { inherit pkgs isRelease; };
-  inherit (dependencies) sandbox bundler bundix ruby postgresql opensearch psql ociTools;
+  inherit (dependencies) sandbox bundler bundix ruby postgresql opensearch psql ociTools cacert;
 
   inherit (pkgs) lib callPackage writeShellScript makeWrapper runCommand buildEnv writeShellScriptBin;
 
@@ -42,5 +42,5 @@ rec {
     ${ruby}/bin/ruby ${./nix/generate-pin.rb} > nix/pinned-nixpkgs.json
   '';
 
-  inherit ruby postgresql psql bundix ociTools sandbox;
+  inherit ruby postgresql psql bundix ociTools sandbox cacert;
 }
