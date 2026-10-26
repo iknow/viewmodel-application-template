@@ -46,11 +46,6 @@ module Demoapp
     config.active_support.cache_format_version = 7.1
     config.active_record.belongs_to_required_by_default = false
 
-    # The Doorkeeper we currently use (5.4.0) uses redirects without :allow_other_host.
-    # Remove this once we upgrade Doorkeeper.
-    config.action_controller.raise_on_open_redirects = false
-    config.action_controller.action_on_open_redirect = :log
-
     # We don't use ActiveStorage
     config.active_storage.variant_processor = :disabled
 
