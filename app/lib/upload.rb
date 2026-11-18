@@ -257,6 +257,7 @@ class Upload::RemoteFile < Upload::Stream
     end
 
     tempfile.rewind
+    raise RemoteDownloadError.new('Remote download failed: no body') if tempfile.size.zero?
 
     return tempfile, content_type
 
