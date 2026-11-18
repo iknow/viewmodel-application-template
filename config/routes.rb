@@ -16,7 +16,9 @@ Rails.application.routes.draw do
 
     arvm_resources :background_job_progresses, only: :show
 
-    resources :types, only: [:index, :show], controller: :'types/enums', constraints: { id: /.+/ }
-    resources :schemas, only: [:index, :show], controller: :'schemas/schemas', constraints: { id: /.+/ }
+    if Rails.env.local?
+      resources :types, only: [:index, :show], controller: :'types/enums', constraints: { id: /.+/ }
+      resources :schemas, only: [:index, :show], controller: :'schemas/schemas', constraints: { id: /.+/ }
+    end
   end
 end
