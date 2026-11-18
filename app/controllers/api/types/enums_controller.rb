@@ -2,6 +2,10 @@
 
 module Api::Types
   class EnumsController < ::Api::ApplicationController
+    before_action do
+      raise RuntimeError.new('May only be used in development environment') unless Rails.env.local?
+    end
+
     ADDITIONAL_ENUM_CLASSES = [].freeze
 
     def self.all_enum_classes
@@ -22,7 +26,11 @@ module Api::Types
       end
 
       def load(str)
-        super(str.singularize.camelize)
+        name = str.singularize.camelize
+        clazz = EnumsController.all_enum_classes.find { |c| c.name == name }
+        raise ParamSerializers::LoadError.new("Unknown enum type: #{str}") unless clazz
+
+        clazz
       end
 
       def dump(clazz, json: nil)

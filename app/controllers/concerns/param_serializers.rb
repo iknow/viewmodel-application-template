@@ -111,7 +111,10 @@ module ParamSerializers
     end
 
     def load(str)
-      str.constantize.tap { |clazz| matches_type!(clazz, err: LoadError) }
+      clazz = str.constantize
+      raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}") unless clazz.is_a?(::Class) && matches_type?(clazz)
+
+      clazz
     rescue NameError
       raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}")
     end
