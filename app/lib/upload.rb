@@ -92,7 +92,7 @@ class Upload
     end
 
   rescue URI::InvalidURIError
-    raise InvalidURI.new(uri)
+    raise InvalidURI.new(url)
   end
 
   def s3_temporary?
