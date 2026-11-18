@@ -616,7 +616,7 @@ module ParamSerializers
 
     def matches_type!(val, err: IknowParams::Serializer::DumpError)
       unless val.is_a?(ActiveSupport::Duration)
-        raise err.new("Incorrect type for #{self.class.name}: #{val.inspect}:#{val.class.name}")
+        raise err.new("Incorrect type for #{self.class.name}: #{val.class.name}")
       end
 
       result = SimpleDurationValidator.check_parts(val, allowed_parts:)
@@ -1070,7 +1070,7 @@ module ParamSerializers
 
     def load(value)
       ::Encoding.find(value)
-    rescue ArgumentError
+    rescue ArgumentError => e
       raise LoadError.new("Invalid content type: #{e}")
     end
 
