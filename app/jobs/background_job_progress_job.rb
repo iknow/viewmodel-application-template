@@ -118,11 +118,31 @@ class BackgroundJobProgressJob < ApplicationJob
     render_error(error)
   end
 
+  # Non-viewmodel errors that are rendered directly by
+  # Api::ApplicationController.
+  RENDERED_EXCEPTION_STATUSES = {
+    IknowParams::Parser::ParseError => 400,
+    ActiveRecord::RecordNotFound    => 404,
+  }.freeze
+
+  def self.rendered_exception_status(error)
+    RENDERED_EXCEPTION_STATUSES.find { |exception_class, _| error.is_a?(exception_class) }&.last
+  end
+
+  def self.unexpected_error?(error)
+    !error.is_a?(ViewModel::AbstractError) && rendered_exception_status(error).nil?
+  end
+
+  # Render errors the same way as Api::ApplicationController, with sanitization
+  # of unexpected errors.
   def self.render_error(error)
     viewmodel =
-      case error
-      when ViewModel::AbstractError
+      if error.is_a?(ViewModel::AbstractError)
         error.view
+      elsif (status = rendered_exception_status(error))
+        ViewModel::WrappedExceptionError.new(error, status, nil).view
+      elsif Rails.env.production?
+        ViewModelErrorHandling::SanitizedExceptionError.new(error, 500, nil).view
       else
         ViewModel::WrappedExceptionError.new(error, 500, nil).view
       end
