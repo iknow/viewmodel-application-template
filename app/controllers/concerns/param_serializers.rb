@@ -136,6 +136,13 @@ module ParamSerializers
       super(ApplicationRecord)
     end
 
+    def load(str)
+      clazz = ApplicationRecord.descendants.find { |m| m.name == str && !m.abstract_class? }
+      raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}") unless clazz
+
+      clazz
+    end
+
     set_singleton!
   end
 
