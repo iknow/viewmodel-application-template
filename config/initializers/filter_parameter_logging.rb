@@ -16,6 +16,12 @@ GLOBAL_PRIVACY_FILTER_PARAMETERS = [
   :access_token,
   :refresh_token,
   :authorization,
+  # Credentials named 'token' or '*_token' (magic_token, bearer_token, ...),
+  # but not token counts and metadata like max_tokens or token_type.
+  /(?:\A|_)token\z/i,
+  # Credentials named 'secret(s)' or '*_secret(s)' (client_secret, participant
+  # secrets, ...)
+  /(?:\A|_)secrets?\z/i,
   'X-Amz-Signature',
   'X-Amz-Credential',
   /-key$/,
