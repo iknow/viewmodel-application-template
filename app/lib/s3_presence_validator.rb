@@ -13,7 +13,7 @@ class S3PresenceValidator < ActiveModel::EachValidator
     client = S3Client.new(region:, bucket_name: bucket)
     begin
       client.head(path)
-    rescue S3Client::ReadError => e
+    rescue S3Client::ReadError, S3Client::SourceMissingError, S3Client::AccessDeniedError => e
       record.errors.add(attribute, :missing_s3_resource, message: "must refer to a resource that is present on S3 (#{e.message})")
     end
   end

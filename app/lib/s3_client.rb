@@ -263,7 +263,8 @@ class S3Client
     ObjectMetadata.build(head_result)
   rescue Aws::S3::Errors::NotFound, Aws::S3::Errors::NoSuchKey => e
     raise SourceMissingError.new("S3 read error: #{e.message}")
-  rescue Aws::S3::Errors::AccessDenied => e
+  rescue Aws::S3::Errors::AccessDenied, Aws::S3::Errors::Forbidden => e
+    # Without ListBucket, S3 also returns 403 for missing objects.
     raise AccessDeniedError.new("S3 read error: #{e.message}")
   rescue Aws::S3::Errors::ServiceError, Timeout::Error, Seahorse::Client::NetworkingError => e
     raise ReadError.new("S3 read error: #{e.message}")
