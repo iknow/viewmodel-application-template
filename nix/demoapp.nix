@@ -20,7 +20,6 @@
 , libiconv
 , libxml2
 , libxslt
-, pcre
 , pkg-config
 , fetchpatch
 , shared-mime-info
@@ -92,11 +91,6 @@ let
         "--with-gnurx-lib=${lib.getLib file}/lib"
         "--with-gnurx-include=${lib.getDev file}/include"
       ];
-    };
-
-    ruby_speech = attrs: {
-      nativeBuildInputs = [ pkg-config ];
-      buildInputs = [ pcre ];
     };
 
     mimemagic = attrs: {
