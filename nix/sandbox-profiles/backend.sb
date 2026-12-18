@@ -54,6 +54,7 @@
 
 ;; Ruby Debugger has state
 (allow file* (home-literal "/.rdbg_history"))
+(allow file* (home-literal "/.local/state/rdbg"))
 
 ;; Reline uses ~/.inputrc
 (allow file-read* (home-literal "/.inputrc"))
