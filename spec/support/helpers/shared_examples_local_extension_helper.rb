@@ -29,10 +29,10 @@ module SharedExamplesLocalExtensionsHelper
         end
       end
 
-      mod.define_method(:additional_expectations) do
-        super()
+      mod.define_method(:additional_expectations) do |*args, **kwargs|
+        super(*args, **kwargs)
         mod.expectations_evaluated!
-        instance_exec(&b)
+        instance_exec(*args, **kwargs, &b)
       end
 
       self.prepend(mod)
@@ -50,7 +50,7 @@ module SharedExamplesLocalExtensionsHelper
 
     def reset_local_expectations!
       mod = Module.new
-      mod.define_method(:additional_expectations) do
+      mod.define_method(:additional_expectations) do |*args|
         # reflectively discharge parent expectations while not actually calling
         # them
         self.class.ancestors.each do |ancestor|
@@ -69,5 +69,5 @@ module SharedExamplesLocalExtensionsHelper
     end
   end
 
-  def additional_expectations; end
+  def additional_expectations(*); end
 end

@@ -8,6 +8,11 @@ RSpec.shared_examples 'rejects the request' do |status:, code:|
   end
 end
 
+RSpec.shared_examples 'rejects the request and reports an error' do |status:, code:|
+  before { expect(Honeybadger).to receive(:notify).once }
+  include_examples 'rejects the request', status:, code:
+end
+
 RSpec.shared_examples 'rejects the request with validation error' do |attribute:, error:|
   it "rejects the request with validation error '#{error}' for attribute '#{attribute}'" do
     make_request
@@ -158,4 +163,24 @@ RSpec.shared_examples 'rejects admin auth' do |status: default_rejection_status,
   let(:admin_abilities) { abilities } if abilities
 
   include_examples 'rejects the request', status:, code:
+end
+
+# Model validity checkers:
+#
+# Where
+#   - The described object is a model class (`RSpec.describe User, type: :model do`)
+#   - `attributes` is a set of attributes to create a model with
+RSpec.shared_examples 'new model is invalid' do |attribute, error|
+  it 'new model is invalid' do
+    model = described_class.new(**attributes)
+    expect(model).not_to be_valid
+    expect(model.errors.where(attribute)).to include(have_attributes(type: error))
+  end
+end
+
+RSpec.shared_examples 'new model is valid' do |**extra_attrs|
+  it 'new model is valid' do
+    model = described_class.new(**attributes, **extra_attrs)
+    expect(model).to be_valid
+  end
 end
