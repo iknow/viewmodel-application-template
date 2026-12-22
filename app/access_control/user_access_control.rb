@@ -28,7 +28,7 @@ class UserAccessControl < ApplicationAccessControl
   view UserAbilityView.view_name do
     edit_valid_if!('deleting ability as the user') do
       user = context.nearest_root_viewmodel.model
-      changes.deleted? && user = context.resource_owner
+      changes.deleted? && user == context.resource_owner
     end
 
     edit_valid_if!('editing ability with edit users') do
