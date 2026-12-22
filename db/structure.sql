@@ -59,6 +59,22 @@ CREATE TYPE public.language AS ENUM (
 );
 
 
+--
+-- Name: model_name; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.model_name AS ENUM (
+    'Ability',
+    'BackgroundJobProgress',
+    'BackgroundJobStatus',
+    'BlockedEmailDomain',
+    'Language',
+    'PendingS3Deletion',
+    'User',
+    'UserAbility'
+);
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -848,6 +864,7 @@ ALTER TABLE ONLY public.user_indexes
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261222050056'),
 ('20261222031143'),
 ('20261222031142'),
 ('20261222031141'),

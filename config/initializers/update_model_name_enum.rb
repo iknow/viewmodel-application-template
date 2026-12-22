@@ -22,7 +22,8 @@ Rails.application.config.to_prepare do
         SELECT unnest(enum_range(null::model_name, null::model_name));
       SQL
 
-      current_models = ModelRegistry.registered_models
+      current_models = ApplicationRecord.descendants
+                         .reject(&:abstract_class?)
                          .map(&:name)
                          .sort
 
