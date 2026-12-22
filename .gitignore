@@ -40,3 +40,7 @@
 /node_modules
 
 /spec/examples.txt
+
+# Ignore developer tool support files
+/.irbrc
+/.irb_history

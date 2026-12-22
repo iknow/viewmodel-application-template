@@ -31,6 +31,7 @@ rec {
   # nix shell -f . bundleLock -c bundleLock
   bundleLock = writeShellScriptBin "bundleLock" ''
     set -e
+    export BUNDLE_FORCE_RUBY_PLATFORM=true
     ${bundler}/bin/bundle lock "$@"
     ${bundix}/bin/bundix
   '';

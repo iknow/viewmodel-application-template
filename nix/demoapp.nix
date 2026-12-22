@@ -186,18 +186,6 @@ let
       ];
     };
 
-    devise = attrs: {
-      dontBuild = false;
-      patches = (attrs.patches or []) ++ [
-        # Tests fail due to routes being lazy loaded
-        # See https://github.com/heartcombo/devise/issues/5794
-        (fetchpatch {
-          url = "https://github.com/heartcombo/devise/commit/24c47140e5d2e484b49796c934a8c1efb2a434b5.patch";
-          excludes = [ "CHANGELOG.md" ];
-          sha256 = "sha256-6460aBkYlgkD9l3M6n8nf80uzM3j1jLK0Xv2ficPvCk=";
-        })
-      ];
-    };
     elasticsearch = attrs: {
       dontBuild = false;
       patches = (attrs.patches or []) ++ [
