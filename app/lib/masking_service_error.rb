@@ -43,4 +43,12 @@ class MaskingServiceError < ServiceError
       {}
     end
   end
+
+  def meta
+    if @masked_error.respond_to?(:meta)
+      @masked_error.meta
+    else
+      {}
+    end
+  end
 end

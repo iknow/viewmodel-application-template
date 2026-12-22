@@ -28,6 +28,8 @@ module Throttle
     # We decode and verify the JWT from request, instead of using Doorkeeper.
     # This can save us one RTT to the database
     def token_for(request)
+      return nil unless defined?(Doorkeeper)
+
       methods = Doorkeeper.config.access_token_methods
       token = Doorkeeper::OAuth::Token.from_request(request, *methods)
       return nil if token.nil?

@@ -5,6 +5,14 @@ development: &defaults
   connect_timeout: 0.5 # seconds
   request_timeout: <%= ENV.fetch("OPENSEARCH_TIMEOUT", "5") %> # seconds
   use_aws_authentication: <%= ENV.fetch('OPENSEARCH_USE_AWS_AUTH', 'false') %>
+
+  # AWS SigV4 always takes precedence when enabled
+  # Basic Authentication is disabled if both username or password is empty
+  username: '<%= ENV["OPENSEARCH_USERNAME"] %>'
+  password: '<%= ENV["OPENSEARCH_PASSWORD"] %>'
+
+  ca_cert: "<%= ENV['OPENSEARCH_CA_CERT']&.gsub("\n", "\\n") %>"
+
   journal: true
 
 test:

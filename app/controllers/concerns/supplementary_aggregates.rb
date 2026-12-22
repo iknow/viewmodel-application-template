@@ -3,6 +3,8 @@
 module SupplementaryAggregates
   extend ActiveSupport::Concern
 
+  include AggregateScopeAdjustment
+
   included do
     backgroundable_action :show
   end
@@ -87,6 +89,10 @@ module SupplementaryAggregates
       range = self.aggregate_range if aggregate.requires_range?
       scope, key = aggregate.scope_for(self.model_class)
       scope = scope.where(key => view_ids)
+
+      if self.class.aggregate_scope?(aggregate)
+        scope = scope.merge(self.class.aggregate_scope_for(aggregate))
+      end
 
       aggregates = aggregate.calculate_aggregates(key, scope, range)
 

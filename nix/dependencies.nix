@@ -97,6 +97,15 @@ rec {
 
   waitfor = pkgs.callPackage ./waitfor.nix {};
 
+  cacert = pkgs.cacert.override {
+    blacklist = [
+      # CVE-2026-111943
+      "Comodo AAA Services root"
+      # The emSign roots are already removed from NSS as of 3.131.1, and the
+      # build fails if a blacklisted root isn't present.
+    ];
+  };
+
   cloudflare-sandbox = pkgs.callPackage ./cloudflare-sandbox.nix {};
   sandbox-dlopen-stub = pkgs.callPackage ./sandbox-dlopen-stub {};
   sandbox-gmtime-stub = pkgs.callPackage ./sandbox-gmtime-stub {};

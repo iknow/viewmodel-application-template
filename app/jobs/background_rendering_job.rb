@@ -7,7 +7,7 @@ class BackgroundRenderingJob < BackgroundJobProgressJob
   queue_as :backgrounded_requests
 
   PER_OWNER_LIMIT = 3
-  DATABASE_TIMEOUT = 5.minutes
+  DATABASE_TIMEOUT = 10.minutes
 
   class TooManyJobs < ServiceError
     status 429

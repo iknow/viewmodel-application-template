@@ -4,11 +4,11 @@
 
 let
   dependencies = import ./nix/dependencies.nix { inherit pkgs isRelease; };
-  inherit (dependencies) sandbox bundler bundix ruby postgresql opensearch psql ociTools;
+  inherit (dependencies) sandbox bundler bundix ruby postgresql opensearch psql ociTools cacert;
 
   inherit (pkgs) lib callPackage writeShellScript makeWrapper runCommand buildEnv writeShellScriptBin;
 
-  services = callPackage ./nix/services.nix { inherit postgresql opensearch; };
+  services = callPackage ./nix/services.nix { inherit postgresql opensearch sandbox; };
   main     = callPackage ./nix/demoapp.nix { inherit ruby bundler postgresql; };
 in
 
@@ -31,6 +31,7 @@ rec {
   # nix shell -f . bundleLock -c bundleLock
   bundleLock = writeShellScriptBin "bundleLock" ''
     set -e
+    export BUNDLE_FORCE_RUBY_PLATFORM=true
     ${bundler}/bin/bundle lock "$@"
     ${bundix}/bin/bundix
   '';
@@ -41,5 +42,5 @@ rec {
     ${ruby}/bin/ruby ${./nix/generate-pin.rb} > nix/pinned-nixpkgs.json
   '';
 
-  inherit ruby postgresql psql bundix ociTools sandbox;
+  inherit ruby postgresql psql bundix ociTools sandbox cacert;
 }

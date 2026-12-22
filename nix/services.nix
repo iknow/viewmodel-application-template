@@ -1,5 +1,5 @@
 { postgresql, opensearch, memcached, redis,
-  buildEnv, coreutils, jq, gnused, writeShellScriptBin, writeText, writeTextFile, runtimeShell, lib }:
+  buildEnv, coreutils, jq, gnused, writeShellScriptBin, writeText, writeTextFile, runtimeShell, sandbox, lib }:
 
 let
   envOr = var: default:
@@ -44,29 +44,31 @@ let
     '';
 
   start-opensearch = writeShellScriptBin "start-opensearch" ''
-    #!${runtimeShell} -e
+    set -euo pipefail
+
+    export PATH=${lib.makeBinPath [ coreutils ]}
 
     STATE_DIR="''${STATE_DIR:-${esHome}}"
     PORT="''${PORT:-9200}"
 
     network_host=''${OPENSEARCH_NETWORK_HOST:-_local_}
     export OPENSEARCH_HOME="''${STATE_DIR}"
-    export OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m -Djava.security.policy=${esJavaSecurityPolicy}"
+    export OPENSEARCH_JAVA_OPTS="-Xms1024m -Xmx1024m -Djava.security.policy=${esJavaSecurityPolicy}"
 
-    mkdir -p $OPENSEARCH_HOME
+    mkdir -p "$OPENSEARCH_HOME"
 
-    ${coreutils}/bin/ln -sfT ${opensearch}/lib     $OPENSEARCH_HOME/lib
-    ${coreutils}/bin/ln -sfT ${opensearch}/modules $OPENSEARCH_HOME/modules
-    ${coreutils}/bin/ln -sfT ${opensearch}/agent   $OPENSEARCH_HOME/agent
+    ln -sfT ${opensearch}/lib     "$OPENSEARCH_HOME/lib"
+    ln -sfT ${opensearch}/modules "$OPENSEARCH_HOME/modules"
+    ln -sfT ${opensearch}/agent   "$OPENSEARCH_HOME/agent"
 
-    mkdir -p $OPENSEARCH_HOME/logs
+    mkdir -p "$OPENSEARCH_HOME/logs"
 
-    mkdir -p $OPENSEARCH_HOME/config
-    mkdir -p $OPENSEARCH_HOME/config/scripts
+    mkdir -p "$OPENSEARCH_HOME/config"
+    mkdir -p "$OPENSEARCH_HOME/config/scripts"
 
-    ${coreutils}/bin/ln -sfT ${opensearch}/config/jvm.options $OPENSEARCH_HOME/config/jvm.options
+    ln -sfT ${opensearch}/config/jvm.options "$OPENSEARCH_HOME/config/jvm.options"
 
-    cat <<OPENSEARCH_CONFIG > $OPENSEARCH_HOME/config/opensearch.yml
+    cat <<OPENSEARCH_CONFIG > "$OPENSEARCH_HOME/config/opensearch.yml"
     network.host: $network_host
     discovery.type: single-node
     http.port: $PORT
@@ -75,16 +77,21 @@ let
     cluster.routing.allocation.disk.threshold_enabled: false
     OPENSEARCH_CONFIG
 
-    ${coreutils}/bin/install -m 0644 \
-      ${opensearch}/config/log4j2.properties $OPENSEARCH_HOME/config
+    install -m 0644 \
+      ${opensearch}/config/log4j2.properties "$OPENSEARCH_HOME/config"
 
     # Configure Rails
     ${setupConfig "opensearch" {
       OPENSEARCH_HOST = "localhost:$PORT";
     }}
 
+    cd "$OPENSEARCH_HOME"
+
     # Start opensearch
-    exec ${opensearch}/bin/opensearch
+    exec "${sandbox opensearch {
+      profile = ./sandbox-profiles/opensearch.sb;
+      stateDir = "$PWD";
+    }}/bin/opensearch"
   '';
 
   postgresqlConfig = writeTextFile {
@@ -123,30 +130,39 @@ let
     '';
   };
 
-  start-postgresql = writeShellScriptBin "start-postgresql" ''
-    #!${runtimeShell} -e
+  start-postgresql =
+    let
+      sandbox' = x: sandbox x {
+        profile = ./sandbox-profiles/postgres.sb;
+        stateDir = "$STATE_DIR";
+      };
+    in
+  writeShellScriptBin "start-postgresql" ''
+    set -euo pipefail
+
+    export PATH=${lib.makeBinPath [ coreutils ]}
 
     PORT="''${PORT:-5432}"
-    STATE_DIR="''${STATE_DIR:-${pgHome}}"
+    export STATE_DIR="''${STATE_DIR:-${pgHome}}"
 
     mkdir -p "$STATE_DIR"
 
     # Initialise the database.
-    if ! test -e $STATE_DIR/PG_VERSION; then
-      ${postgresql}/bin/initdb -U rails -D $STATE_DIR -E utf-8 --no-locale
+    if ! test -e "$STATE_DIR/PG_VERSION"; then
+      ${sandbox' postgresql}/bin/initdb -U rails -D "$STATE_DIR" -E utf-8 --no-locale
     fi
 
-    ln -fs ${postgresqlConfig} $STATE_DIR/postgresql.conf
+    ln -fs ${postgresqlConfig} "$STATE_DIR/postgresql.conf"
 
     # When running in Docker Compose, allow exposing the database to the backend
-    rm -f $STATE_DIR/pg_hba.conf
-    if test -n "$TRUST_HOST"; then
+    rm -f "$STATE_DIR/pg_hba.conf"
+    if test -n "''${TRUST_HOST:-}"; then
       (
         cat ${postgresqlHbaConfig}
         echo "host all all "$TRUST_HOST" trust"
-      ) > $STATE_DIR/pg_hba.conf
+      ) > "$STATE_DIR/pg_hba.conf"
     else
-      ln -fs ${postgresqlHbaConfig} $STATE_DIR/pg_hba.conf
+      ln -fs ${postgresqlHbaConfig} "$STATE_DIR/pg_hba.conf"
     fi
 
     # Configure Rails
@@ -155,11 +171,11 @@ let
       RAILS_DATABASE_PORT = "$PORT";
     }}
 
-    exec ${postgresql}/bin/postgres -D $STATE_DIR -i -p $PORT
+    exec ${sandbox' postgresql}/bin/postgres -D "$STATE_DIR" -i -p $PORT
   '';
 
   start-memcached = writeShellScriptBin "start-memcached" ''
-    #!${runtimeShell} -e
+    set -euo pipefail
     PORT="''${PORT:-11211}"
 
     # Configure Rails
@@ -167,13 +183,18 @@ let
       MEMCACHED_SERVERS = ''[\"localhost:$PORT\"]'';
     }}
 
-    exec ${memcached}/bin/memcached -p $PORT
+    exec ${sandbox memcached {
+      profile = ./sandbox-profiles/memcached.sb;
+    }}/bin/memcached -p $PORT
   '';
 
   start-redis = writeShellScriptBin "start-redis" ''
-    #!${runtimeShell} -e
+    set -euo pipefail
+
+    export PATH=${lib.makeBinPath [ coreutils ]}
+
     PORT="''${PORT:-6379}"
-    STATE_DIR="''${STATE_DIR:-${redisHome}}"
+    export STATE_DIR="''${STATE_DIR:-${redisHome}}"
 
     # Configure iknow
     ${setupConfig "redis" {
@@ -181,7 +202,11 @@ let
     }}
 
     mkdir -p "$STATE_DIR"
-    exec ${redis}/bin/redis-server --dir "$STATE_DIR" --port $PORT --protected-mode "''${PROTECTED_MODE:-yes}"
+    cd "$STATE_DIR"
+    exec ${sandbox redis {
+      profile = ./sandbox-profiles/redis.sb;
+      stateDir = "$PWD";
+    }}/bin/redis-server --port $PORT --protected-mode "''${PROTECTED_MODE:-yes}"
   '';
 in
 

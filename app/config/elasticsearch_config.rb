@@ -29,6 +29,10 @@ class ElasticsearchConfig < LoadableConfig
           open_timeout: connect_timeout,
         },
       },
+      # Indicate to chewy that delete_all is available. This is purely advisory.
+      # Changes to the cluster should be careful to ensure the delete_all method
+      # remains available.
+      delete_all_enabled: true,
     }
 
     settings[:prefix] = prefix unless prefix.nil?

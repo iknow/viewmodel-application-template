@@ -50,6 +50,9 @@ Rails.application.configure do
   # Log to STDOUT with the current request id as a default log tag.
   config.log_tags = [ :request_id ]
 
+  # Prevent health checks from clogging up the logs.
+  config.silence_healthcheck_path = "/presence"
+
   $stdout.sync = true
   config.logger = ActiveSupport::Logger.new($stdout)
    .tap  { |logger| logger.formatter = ::Logger::Formatter.new }
@@ -58,7 +61,8 @@ Rails.application.configure do
   # Info include generic and useful information about system operation, but avoids logging too much
   # information to avoid inadvertent exposure of personally identifiable information (PII). If you
   # want to log everything, set the level to "debug".
-  config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')
+  # config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')
+  # `config.log_level` is set in application.rb
 
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
@@ -89,9 +93,6 @@ Rails.application.configure do
 
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
-
-  # Put logs all on one line, does not affect errors though
-  config.lograge.enabled = true
 
   # Enable DNS rebinding protection and other `Host` header attacks.
   # config.hosts = [

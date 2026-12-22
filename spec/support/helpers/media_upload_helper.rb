@@ -72,4 +72,32 @@ module MediaUploadHelper
       yield
     end
   end
+
+  # Stub the download of a file that was present
+  def stub_example_media_download
+    file_headers = {
+      'content-type': example_media_content_type,
+      'content-length': File.size(example_media_file),
+      etag: Digest::MD5.hexdigest(example_media_data),
+    }
+
+    responses = aws_response(
+      head_object: [
+        { status_code: 200, headers: file_headers, body: '' }, # source file
+        { status_code: 404, headers: {}, body: '' },           # destination file
+      ],
+      get_object: { status_code: 200, headers: file_headers, body: example_media_data },
+    )
+
+    stub_aws(responses) do
+      yield
+    end
+  end
+
+  def stub_caching_media_downloader
+    allow_any_instance_of(CachingMediaDownloader)
+      .to receive(:download_static_url)
+            .with(any_args)
+            .and_return(file_fixture('test.jpg'))
+  end
 end

@@ -10,4 +10,16 @@ Rails.application.configure do
 
     ViewModelLogging.log_error(err)
   end
+
+  # Cron jobs only run in processes with GOOD_JOB_ENABLE_CRON set.
+  config.good_job.cron = {
+    clean_chewy_journal: {
+      cron: '0 20 * * *', # 0500 JST
+      class: 'CleanChewyJournalJob',
+    },
+    cleanup_old_background_job_progresses: {
+      cron: '0 2 * * *',
+      class: 'CleanupOldBackgroundJobProgressesJob',
+    },
+  }
 end

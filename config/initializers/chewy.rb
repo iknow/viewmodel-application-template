@@ -2,6 +2,6 @@
 
 # Ensure that ES gem uses Typhoeus transport
 require 'typhoeus'
-require 'typhoeus/adapters/faraday'
+require 'faraday/typhoeus'
 
 Chewy.settings = ElasticsearchConfig.chewy_settings

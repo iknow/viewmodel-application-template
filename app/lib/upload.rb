@@ -53,8 +53,11 @@ class Upload
 
   class RemoteDownloadError < RuntimeError; end
 
-  REMOTE_FILE_HOST_WHITELIST = [
-  ].to_set.freeze
+  STATIC_WHITELIST_DOMAINS = [
+  ].freeze
+
+  REMOTE_FILE_HOST_WHITELIST =
+    (STATIC_WHITELIST_DOMAINS + CdnConfig.all_cdn_domains).to_set.freeze
 
   def self.build(url, multipart_uploads, allow_remote_upload: false)
     # URI(url) is not performant when url is > 10mb.  We don't want to support

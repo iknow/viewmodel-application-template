@@ -62,13 +62,13 @@ module Searching
       models
     end
 
-  rescue Elasticsearch::Transport::Transport::Errors::BadRequest => ex
+  rescue Elastic::Transport::Transport::Errors::BadRequest => ex
     # The transport error is retained as the cause, so that it's sent to
     # Honeybadger.
     raise SearchRequestRejected.from_transport_error(ex)
   end
 
-  # Elasticsearch::Transport reports a rejected request with the message "[status]
+  # Elastic::Transport reports a rejected request with the message "[status]
   # body", where the body is ES's structured JSON error. That includes internal
   # such as index and node names and query details, so limit to only the types
   # and reasons of the root causes.
