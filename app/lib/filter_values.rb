@@ -128,6 +128,11 @@ class FilterValues
     @filter_values.has_key?(filter_name)
   end
 
+  def include_any?(*filter_names)
+    filter_names.each { validate_filter_name!(it.to_sym) }
+    filter_names.any? { @filter_values.has_key?(it.to_sym) }
+  end
+
   def included
     @filter_values.keys
   end
