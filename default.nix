@@ -8,7 +8,7 @@ let
 
   inherit (pkgs) lib callPackage writeShellScript makeWrapper runCommand buildEnv writeShellScriptBin;
 
-  services = callPackage ./nix/services.nix { inherit postgresql opensearch; };
+  services = callPackage ./nix/services.nix { inherit postgresql opensearch sandbox; };
   main     = callPackage ./nix/demoapp.nix { inherit ruby bundler postgresql; };
 in
 

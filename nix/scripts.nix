@@ -3,7 +3,7 @@
 
 let
   dependencies = import ./dependencies.nix { inherit pkgs; };
-  services = pkgs.callPackage ./services.nix { inherit (dependencies) postgresql opensearch; };
+  services = pkgs.callPackage ./services.nix { inherit (dependencies) postgresql opensearch sandbox; };
 in
 {
   start-services = pkgs.writeScript "start-services" ''
