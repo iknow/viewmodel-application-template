@@ -1,0 +1,34 @@
+From 16239a148c6319e2fb483cbed4536ff6a3b30eb2 Mon Sep 17 00:00:00 2001
+From: Andrew Childs <andrew.childs@bibo.com.ph>
+Date: Tue, 7 Jan 2025 14:07:31 +0900
+Subject: [PATCH] Disable verify_elasticsearch check
+
+---
+ elasticsearch/lib/elasticsearch.rb | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/elasticsearch/lib/elasticsearch.rb b/elasticsearch/lib/elasticsearch.rb
+index 5fb675093..0da5516ef 100644
+--- a/elasticsearch/lib/elasticsearch.rb
++++ b/elasticsearch/lib/elasticsearch.rb
+@@ -65,11 +65,13 @@ module Elasticsearch
+           opaque_id = @opaque_id_prefix ? "#{@opaque_id_prefix}#{opaque_id}" : opaque_id
+           args[4] = headers.merge('X-Opaque-Id' => opaque_id)
+         end
+-        unless @verified
+-          verify_elasticsearch(*args, &block)
+-        else
++        ## We regretfully disable this check to use modern chewy and
++        ## transitively modern faraday.
++        # unless @verified
++        #   verify_elasticsearch(*args, &block)
++        # else
+           @transport.perform_request(*args, &block)
+-        end
++        # end
+       else
+         @transport.send(name, *args, &block)
+       end
+-- 
+2.53.0
+

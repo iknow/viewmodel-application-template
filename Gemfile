@@ -68,14 +68,17 @@ gem 'redis', '~> 4.0'
 
 # Elasticsearch
 gem 'chewy'
-gem 'elasticsearch', '~> 7.13.0'
+gem 'elasticsearch'
 gem 'faraday_middleware-aws-sigv4'
+
+gem 'faraday'
 
 # Postgres-based ActiveJob backend
 gem 'good_job'
 
 # HTTP library used by elasticsearch-ruby
 gem 'typhoeus'
+gem 'faraday-typhoeus' # Third party support for Faraday 2
 gem 'dnsruby'
 gem 'net-http2'
 

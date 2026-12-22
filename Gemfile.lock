@@ -117,9 +117,9 @@ GEM
     bootsnap (1.27.0)
       msgpack (~> 1.5)
     builder (3.3.0)
-    chewy (7.5.1)
-      activesupport (>= 5.2)
-      elasticsearch (>= 7.12.0, < 7.14.0)
+    chewy (8.4.1)
+      activesupport (>= 7.2)
+      elasticsearch (>= 8.14, < 9.0)
       elasticsearch-dsl
     commander (5.0.0)
       highline (~> 3.0.0)
@@ -144,15 +144,16 @@ GEM
       logger (~> 1.6)
       simpleidn (>= 0.2.1, < 0.4.0)
     drb (2.3.0)
-    elasticsearch (7.13.3)
-      elasticsearch-api (= 7.13.3)
-      elasticsearch-transport (= 7.13.3)
-    elasticsearch-api (7.13.3)
+    elastic-transport (8.6.2)
+      faraday (< 3)
+      multi_json
+    elasticsearch (8.19.3)
+      elastic-transport (~> 8.3)
+      elasticsearch-api (= 8.19.3)
+      ostruct
+    elasticsearch-api (8.19.3)
       multi_json
     elasticsearch-dsl (0.1.10)
-    elasticsearch-transport (7.13.3)
-      faraday (~> 1)
-      multi_json
     erb (6.1.0)
     erubi (1.13.1)
     et-orbi (1.4.2)
@@ -165,32 +166,18 @@ GEM
     factory_bot_rails (6.5.1)
       factory_bot (~> 6.5)
       railties (>= 6.1.0)
-    faraday (1.10.6)
-      faraday-em_http (~> 1.0)
-      faraday-em_synchrony (~> 1.0)
-      faraday-excon (~> 1.1)
-      faraday-httpclient (~> 1.0)
-      faraday-multipart (~> 1.0)
-      faraday-net_http (~> 1.0)
-      faraday-net_http_persistent (~> 1.0)
-      faraday-patron (~> 1.0)
-      faraday-rack (~> 1.0)
-      faraday-retry (~> 1.0)
-      ruby2_keywords (>= 0.0.4)
-    faraday-em_http (1.0.0)
-    faraday-em_synchrony (1.0.1)
-    faraday-excon (1.1.0)
-    faraday-httpclient (1.0.1)
-    faraday-multipart (1.2.0)
-      multipart-post (~> 2.0)
-    faraday-net_http (1.0.2)
-    faraday-net_http_persistent (1.2.0)
-    faraday-patron (1.0.0)
-    faraday-rack (1.0.0)
-    faraday-retry (1.0.4)
-    faraday_middleware-aws-sigv4 (0.6.1)
+    faraday (2.17.0)
+      faraday-net_http (>= 2.0, < 3.6)
+      json
+      logger
+    faraday-net_http (3.5.0)
+      net-http (~> 0.5)
+    faraday-typhoeus (2.0.0)
+      faraday (~> 2.0)
+      typhoeus (~> 1.4)
+    faraday_middleware-aws-sigv4 (1.0.3)
       aws-sigv4 (~> 1.0)
-      faraday (>= 1.8, < 2)
+      faraday (>= 2.0, < 3)
     fastimage (2.4.3)
     ffi (1.17.4)
     ffi (1.17.4-x86_64-linux-gnu)
@@ -304,7 +291,9 @@ GEM
       ruby-mp3info (>= 0.8.5)
     msgpack (1.8.8)
     multi_json (1.21.2)
-    multipart-post (2.4.1)
+    net-http (0.11.1)
+      net-protocol (>= 0.3.0)
+      uri (>= 0.11.1)
     net-http2 (0.19.0)
       http-2 (>= 1.0)
     net-imap (0.7.0)
@@ -478,7 +467,6 @@ GEM
       rbs (>= 3, < 5)
     ruby-mp3info (0.8.10)
     ruby-progressbar (1.13.0)
-    ruby2_keywords (0.0.5)
     safe_values (1.1.0)
     securerandom (0.4.1)
     simpleidn (0.3.0)
@@ -575,9 +563,11 @@ DEPENDENCIES
   debug
   deep_preloader (~> 1.1.0)
   dnsruby
-  elasticsearch (~> 7.13.0)
+  elasticsearch
   factory_bot
   factory_bot_rails
+  faraday
+  faraday-typhoeus
   faraday_middleware-aws-sigv4
   fastimage
   foreman

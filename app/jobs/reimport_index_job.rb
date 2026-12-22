@@ -17,7 +17,7 @@ class ReimportIndexJob < ApplicationJob
   retry_on(
     Faraday::TimeoutError,
     Faraday::ConnectionFailed,
-    Elasticsearch::Transport::Transport::ServerError,
+    Elastic::Transport::Transport::ServerError,
     wait: :polynomially_longer,
     attempts: 50,
   ) do |job, err|

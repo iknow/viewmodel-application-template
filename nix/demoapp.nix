@@ -29,6 +29,7 @@
 , rustc
 , cargo
 , fetchurl
+, patchutils
 }:
 
 let
@@ -195,6 +196,16 @@ let
           excludes = [ "CHANGELOG.md" ];
           sha256 = "sha256-6460aBkYlgkD9l3M6n8nf80uzM3j1jLK0Xv2ficPvCk=";
         })
+      ];
+    };
+    elasticsearch = attrs: {
+      dontBuild = false;
+      patches = (attrs.patches or []) ++ [
+        (runCommand "Disable-verify_elasticsearch-check.patch" {
+          nativeBuildInputs = [ patchutils ];
+        } ''
+            filterdiff --strip=1 < ${./Disable-verify_elasticsearch-check.patch} > $out
+        '')
       ];
     };
   };

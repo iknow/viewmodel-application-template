@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Searching::SearchRequestRejected do
   # Error bodies as returned by the search service
   def transport_error(body)
-    Elasticsearch::Transport::Transport::Errors::BadRequest.new("[400] #{body}")
+    Elastic::Transport::Transport::Errors::BadRequest.new("[400] #{body}")
   end
 
   subject { Searching::SearchRequestRejected.from_transport_error(transport_error(body)) }
@@ -85,14 +85,14 @@ RSpec.describe Searching::SearchRequestRejected do
 
     let(:transport_error) do
       BlockedEmailDomainsIndex.query(match_all: {}).offset(20_000).limit(10).to_a
-    rescue Elasticsearch::Transport::Transport::Errors::BadRequest => e
+    rescue Elastic::Transport::Transport::Errors::BadRequest => e
       e
     end
 
     subject { Searching::SearchRequestRejected.from_transport_error(transport_error) }
 
     it 'is parsed from the transport error' do
-      expect(transport_error).to be_a(Elasticsearch::Transport::Transport::Errors::BadRequest)
+      expect(transport_error).to be_a(Elastic::Transport::Transport::Errors::BadRequest)
       expect(subject).to be_a(Searching::ResultWindowTooLarge)
       expect(subject.meta).to eq(max_result_window: 10_000, requested: 20_010)
     end
