@@ -3,3 +3,9 @@
 <% if ENV.include?("COMMIT") %>
 revision: <%= ENV["COMMIT"] %>
 <% end %>
+
+# The default honeybadger activejob integration is not very configurable. It
+# will report issues for every execution (or only after X number of retries)
+# We want more control over this so disable the default integration.
+skipped_plugins:
+  - active_job
