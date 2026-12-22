@@ -76,7 +76,7 @@ module CsvRendering
   end
 
   def csv_update(serialize_context: new_serialize_context(viewmodel_class:),
-                 deserialize_context: new_deserialize_context(viewmodel_class:, allow_remote_upload: true))
+                 deserialize_context: new_deserialize_context(viewmodel_class:, allow_remote_upload: false))
     uploaded_file = parse_param(:csv, with: ParamSerializers::UploadedFile)
 
     # The encoding of Rack's upload tempfile is ASCII_8BIT. We expect CSVs to be

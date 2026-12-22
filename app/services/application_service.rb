@@ -7,9 +7,7 @@ class ApplicationService
 
   delegate :permissions, :resource_owner, to: :request_context
 
-  delegate :authorize!, :authorize_ability!,
-           :authorize_ability_for_all_orgs!, :authorize_ability_for_any_org!,
-           to: :permissions
+  delegate :authorize!, :authorize_ability!, to: :permissions
 
   def initialize(request_context)
     @request_context = request_context

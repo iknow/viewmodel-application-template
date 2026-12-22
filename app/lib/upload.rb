@@ -92,7 +92,7 @@ class Upload
     end
 
   rescue URI::InvalidURIError
-    raise InvalidURI.new(uri)
+    raise InvalidURI.new(url)
   end
 
   def s3_temporary?
@@ -257,6 +257,7 @@ class Upload::RemoteFile < Upload::Stream
     end
 
     tempfile.rewind
+    raise RemoteDownloadError.new('Remote download failed: no body') if tempfile.size.zero?
 
     return tempfile, content_type
 

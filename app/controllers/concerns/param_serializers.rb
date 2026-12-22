@@ -111,7 +111,10 @@ module ParamSerializers
     end
 
     def load(str)
-      str.constantize.tap { |clazz| matches_type!(clazz, err: LoadError) }
+      clazz = str.constantize
+      raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}") unless clazz.is_a?(::Class) && matches_type?(clazz)
+
+      clazz
     rescue NameError
       raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}")
     end
@@ -131,6 +134,13 @@ module ParamSerializers
   class ModelClass < Class
     def initialize
       super(ApplicationRecord)
+    end
+
+    def load(str)
+      clazz = ApplicationRecord.descendants.find { |m| m.name == str && !m.abstract_class? }
+      raise IknowParams::Serializer::LoadError.new("Invalid class name: #{str}") unless clazz
+
+      clazz
     end
 
     set_singleton!
@@ -606,7 +616,7 @@ module ParamSerializers
 
     def matches_type!(val, err: IknowParams::Serializer::DumpError)
       unless val.is_a?(ActiveSupport::Duration)
-        raise err.new("Incorrect type for #{self.class.name}: #{val.inspect}:#{val.class.name}")
+        raise err.new("Incorrect type for #{self.class.name}: #{val.class.name}")
       end
 
       result = SimpleDurationValidator.check_parts(val, allowed_parts:)
@@ -1060,7 +1070,7 @@ module ParamSerializers
 
     def load(value)
       ::Encoding.find(value)
-    rescue ArgumentError
+    rescue ArgumentError => e
       raise LoadError.new("Invalid content type: #{e}")
     end
 

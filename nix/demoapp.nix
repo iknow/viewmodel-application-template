@@ -20,7 +20,6 @@
 , libiconv
 , libxml2
 , libxslt
-, pcre
 , pkg-config
 , fetchpatch
 , shared-mime-info
@@ -65,14 +64,6 @@ let
       ];
     };
 
-    irb = attrs: {
-      dontBuild = false;
-      patches = [
-        # Fix sandboxed history persistence
-        ./irb-history.patch
-      ];
-    };
-
     pg = attrs: (baseGemConfig.pg attrs) // {
       # We once carefully removed references to postgres, however that was fixed
       # upstream in nixpkgs. We add an extra safeguard here to make sure we
@@ -92,11 +83,6 @@ let
         "--with-gnurx-lib=${lib.getLib file}/lib"
         "--with-gnurx-include=${lib.getDev file}/include"
       ];
-    };
-
-    ruby_speech = attrs: {
-      nativeBuildInputs = [ pkg-config ];
-      buildInputs = [ pcre ];
     };
 
     mimemagic = attrs: {

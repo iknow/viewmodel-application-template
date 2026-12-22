@@ -50,10 +50,7 @@ class Api::ApplicationController < ActionController::API
   before_action :validate_auth_token
   before_action :set_error_context
 
-  delegate :authorize!, :authorize_ability!,
-           :authorize_ability_for_all_orgs!, :authorize_ability_for_any_org!,
-           :authorize_any_ability_for_all_orgs!,
-           to: :permissions
+  delegate :authorize!, :authorize_ability!, to: :permissions
 
 
   def initialize(...)

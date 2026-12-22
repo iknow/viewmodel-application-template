@@ -8,6 +8,6 @@ Rails.application.configure do
   config.good_job.on_thread_error = ->(err) do
     Honeybadger.notify(err, context: { message: 'Uncaught ActiveJob error in GoodJob' })
 
-    ViewModelLogging.log_error(e)
+    ViewModelLogging.log_error(err)
   end
 end

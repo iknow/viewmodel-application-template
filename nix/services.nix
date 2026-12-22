@@ -57,6 +57,7 @@ let
 
     ${coreutils}/bin/ln -sfT ${opensearch}/lib     $OPENSEARCH_HOME/lib
     ${coreutils}/bin/ln -sfT ${opensearch}/modules $OPENSEARCH_HOME/modules
+    ${coreutils}/bin/ln -sfT ${opensearch}/agent   $OPENSEARCH_HOME/agent
 
     mkdir -p $OPENSEARCH_HOME/logs
 

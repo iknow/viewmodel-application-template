@@ -2,6 +2,10 @@
 
 module Api::Schemas
   class SchemasController < ::Api::ApplicationController
+    before_action do
+      raise RuntimeError.new('May only be used in development environment') unless Rails.env.local?
+    end
+
     def self.all_viewmodel_classes
       classes = ViewModel::Registry.all.uniq
 

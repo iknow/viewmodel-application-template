@@ -66,6 +66,14 @@ RSpec.describe 'S3Client', :aws do
           expect(result.updated).to be true
         end
       end
+
+      context 'when the object is not visible without list permission' do
+        let(:response) { aws_response(head_object: { status_code: 403, body: '', headers: {} }) }
+
+        it 'puts the object' do
+          expect(result.updated).to be true
+        end
+      end
     end
 
     context 'with background jobs' do
